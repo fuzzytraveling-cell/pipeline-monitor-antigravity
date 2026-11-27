@@ -961,7 +961,7 @@ function enWorld() {
         state: 'ok', entryMode: 'task-board', total: 2, ignoredManualFields: true,
         counts: { blocked: 1, ready: 1, 'spec-waiting': 0, 'in-progress': 0, 'wrap-up': 0, archived: 0, unknown: 0 },
         columns: {
-          blocked: [{ id: 'T2', title: 'Locked item', epic: 'E1', spec: 's2', column: 'blocked', reason: 'Waiting for T1', warnings: [], canCopy: true, copyPrompt: 'start T2', copyLabel: 'Copy prompt (deps locked)' }],
+          blocked: [{ id: 'T2', title: 'Locked item', epic: 'E1', spec: 's2', column: 'blocked', reason: 'Waiting for T1', warnings: [], canCopy: false, copyPrompt: null, copyLabel: null }],
           ready: [{ id: 'T1', title: 'Ready item', spec: 's1', column: 'ready', reason: 'Ready to start', warnings: [], sessionId: 's1', sessionTitle: 'Export button', canCopy: true, copyPrompt: 'start T1', copyLabel: 'Copy handoff prompt' }],
           'spec-waiting': [], 'in-progress': [], 'wrap-up': [], archived: [], unknown: [],
         },

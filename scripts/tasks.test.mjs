@@ -188,8 +188,14 @@ section('AC-1/AC-2：6 欄與 unknown 推導（主線 master、worktree 優先�
   eq('T-READY 前置皆已歸檔 → ready', byId['T-READY'].column, 'ready');
   eq('T-WAIT 僅規劃中有規格 → spec-waiting', byId['T-WAIT'].column, 'spec-waiting');
   eq('T-WRAP 有未蓋章 → wrap-up', byId['T-WRAP'].column, 'wrap-up');
-  eq('已歸檔任務不給複製開工按鈕', byId['T-DONE'].canCopy, false);
-  check('鎖定中任務複製交辦附前置未解鎖警告', byId['T-LOCKED'].canCopy && /前置/.test(byId['T-LOCKED'].copyPrompt), byId['T-LOCKED'].copyPrompt);
+  check('可開工任務（ready）提供複製開工交辦與文案',
+    byId['T-READY'].canCopy === true && byId['T-READY'].copyPrompt === 'Run T-READY now' && byId['T-READY'].copyLabel === '複製開工交辦',
+    JSON.stringify(byId['T-READY']));
+  for (const id of ['T-LOCKED', 'T-WAIT', 'T-INPROG', 'T-WRAP', 'T-DONE', 'T-CLEANED']) {
+    check(`非可開工任務 ${id}（${byId[id].column}）不提供複製交辦與殘留字串`,
+      byId[id].canCopy === false && byId[id].copyPrompt === null && byId[id].copyLabel === null,
+      JSON.stringify(byId[id]));
+  }
 
   // CLI --tasks 在不同步的 worktree 跑：共用推導且提示不同步（P2）
   writeFile(wtLive, '.agents/pipeline-tasks.json', JSON.stringify({ tasks: [] }));
@@ -232,6 +238,22 @@ section('R1/P5：零 commit 新專案主線不可知 → 依賴主線任務標 u
     env: { ...process.env, AGY_PIPELINE_HOME: monitorDir, AGY_PIPELINE_LOG_DIR: join(monitorDir, 'logs') },
   });
   check('零 commit 專案 --tasks 照常可執行，有 spec 者標問不到、無 spec 者標可開工', cliOut.includes('問不到／待釐清') && cliOut.includes('可開工'), cliOut);
+
+  // unknown（問不到）不給複製按鈕；無自訂 prompt 的 ready 任務產生預設模板（中文／英文）
+  const tbZh = withLang('zh', () => deriveTaskBoard({ project: { name: 'nocommit', displayName: 'nocommit', mainRoot: dir, cards: [], sessions: [] }, events: [] }));
+  const tbEn = withLang('en', () => deriveTaskBoard({ project: { name: 'nocommit', displayName: 'nocommit', mainRoot: dir, cards: [], sessions: [] }, events: [] }));
+  const t1Zh = tbZh.tasks.find((x) => x.id === 'T1');
+  const t2Zh = tbZh.tasks.find((x) => x.id === 'T2');
+  const t1En = tbEn.tasks.find((x) => x.id === 'T1');
+  const t2En = tbEn.tasks.find((x) => x.id === 'T2');
+  check('unknown 任務（T1）中英文皆不給複製交辦與殘留字串',
+    t1Zh?.column === 'unknown' && t1Zh.canCopy === false && t1Zh.copyPrompt === null && t1Zh.copyLabel === null
+    && t1En?.column === 'unknown' && t1En.canCopy === false && t1En.copyPrompt === null && t1En.copyLabel === null,
+    JSON.stringify({ t1Zh, t1En }));
+  check('ready 任務（T2）無自訂 prompt 時中英文產生預設模板與對應按鈕文案',
+    t2Zh?.column === 'ready' && t2Zh.canCopy === true && typeof t2Zh.copyPrompt === 'string' && t2Zh.copyPrompt.includes('T2') && t2Zh.copyLabel === '複製開工交辦'
+    && t2En?.column === 'ready' && t2En.canCopy === true && typeof t2En.copyPrompt === 'string' && t2En.copyPrompt.includes('T2') && t2En.copyLabel === 'Copy handoff prompt',
+    JSON.stringify({ t2Zh, t2En }));
 
   // D1 迴歸：無 hook 派工對話（task_dispatched）按結案（session_closed）後不再永遠卡在 in-progress（P2/P6）
   const tOpen = new Date(Date.now() - 600_000).toISOString();

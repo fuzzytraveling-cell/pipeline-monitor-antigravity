@@ -18,6 +18,7 @@ import { changeScope, stampHelp, greenIsNotCorrect } from '../lib/scope.mjs';
 const STAMP_HELP = stampHelp(), GREEN_IS_NOT_CORRECT = greenIsNotCorrect();   // 中文那一份(測試沒設語言)
 import { tierLines } from '../lib/tier.mjs';
 import { cardLines, screenStages } from '../lib/collect.mjs';
+import { deriveTaskBoard } from '../lib/tasks.mjs';
 import { stageLine } from '../lib/stageLines.mjs';
 import { RETAIN_DAYS } from '../lib/events.mjs';
 import { section, check, eq, summary, makeRepo } from './_harness.mjs';
@@ -735,6 +736,69 @@ section('案件頁「誠實任務板」（taskBoardBlock）與三態任務入口
   const unkRes = drawWith({ projects: [pUnknown], retainDays: 90, taskBoardSupport: true, taskEntryMergeSupport: true }, pUnknown);
   check('broken (unknown) → 同時顯示任務板錯誤與完整「建議新增的對話」不收折',
     unkRes.page.includes('誠實任務板') && unkRes.page.includes('JSON 格式錯誤') && unkRes.page.includes('建議新增的對話') && unkRes.page.includes('壞任務檔不能收折的卡'), unkRes.page);
+
+  // 全 7 欄由真實 deriveTaskBoard 產物串接 taskBoardBlock 渲染（P2/P8）：僅 ready 出現複製按鈕，其餘 6 欄零按鈕且保留理由與對話連結
+  const r7 = makeRepo({
+    files: {
+      '.agents/pipeline-tasks.json': JSON.stringify({
+        tasks: [
+          { id: 'T-DONE', title: '已歸檔任務', spec: 'done' },
+          { id: 'T-WAIT', title: '等點頭任務', spec: 'wait' },
+          { id: 'T-DOING', title: '施工中任務', spec: 'doing' },
+          { id: 'T-WRAP', title: '收尾任務', spec: 'wrap' },
+          { id: 'T-LOCKED', title: '鎖定中任務', dependsOn: ['T-DOING'] },
+          { id: 'T-READY', title: '可開工任務', dependsOn: ['T-DONE'], prompt: 'start ready' },
+          { id: 'T-UNK', title: '問不到任務', spec: 'conflict' },
+        ],
+      }),
+      'docs/升級摘要/done.md': '# done\n',
+      'docs/規劃中/wait.md': '# wait\n',
+      'docs/進行中/doing.md': '# doing\n',
+      'docs/進行中/wrap.md': '# wrap\n',
+      'docs/升級摘要/conflict.md': '# conflict done\n',
+      'docs/規劃中/conflict.md': '# conflict planned\n',
+    },
+  });
+  const root7 = execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: r7.dir, encoding: 'utf8' }).trim();
+  const tb7 = deriveTaskBoard({
+    project: {
+      name: 'p',
+      mainRoot: root7,
+      cards: [],
+      sessions: [
+        { id: 's-doing', title: '施工對話', closedAt: null, movedOn: null, stages: [{ id: 'A', skill: 'spec', link: { name: 'doing.md' } }] },
+        { id: 's-wrap', title: '收尾對話', closedAt: null, movedOn: null, stages: [{ id: 'A', skill: 'spec', link: { name: 'wrap.md' } }] },
+      ],
+    },
+    desk: { 's-wrap': { call: '只剩收尾' } },
+    events: [],
+  });
+  check('真實 deriveTaskBoard 涵蓋全部 7 欄各 1 筆',
+    ['blocked', 'ready', 'spec-waiting', 'in-progress', 'wrap-up', 'archived', 'unknown'].every((c) => tb7.counts[c] === 1),
+    JSON.stringify(tb7.counts));
+  const pAll7 = { name: 'p', suggestions: [], incomingSuggestions: [], taskBoard: tb7 };
+  const all7Res = drawWith({ projects: [pAll7], retainDays: 90, taskBoardSupport: true, taskEntryMergeSupport: true }, pAll7);
+  const copyBtnMatches = all7Res.tb.match(/class="copy tb-copy"/g) ?? [];
+  check('全 7 欄渲染後整個任務板僅出現 1 顆複製按鈕', copyBtnMatches.length === 1, all7Res.tb);
+  const cardByCol = new Map();
+  for (const m of all7Res.tb.matchAll(/<article class="tcard" data-col="([^"]+)">([\s\S]*?)<\/article>/g)) {
+    cardByCol.set(m[1], m[2]);
+  }
+  const readyCard = cardByCol.get('ready') ?? '';
+  check('ready 卡片渲染複製開工交辦按鈕且含正確 data-copy',
+    readyCard.includes('class="copy tb-copy"') && readyCard.includes('data-copy="start ready"') && readyCard.includes('tcard-reason'),
+    readyCard);
+  for (const col of ['blocked', 'spec-waiting', 'in-progress', 'wrap-up', 'archived', 'unknown']) {
+    const html = cardByCol.get(col) ?? '';
+    check(`${col} 卡片不渲染複製按鈕且保留進度理由`,
+      html.length > 0 && !html.includes('tb-copy') && !html.includes('data-copy') && !html.includes('tcard-act') && html.includes('tcard-reason'),
+      html);
+  }
+  check('in-progress 與 wrap-up 卡片保留關聯對話連結',
+    (cardByCol.get('in-progress') ?? '').includes('#/p/p/s/s-doing')
+    && (cardByCol.get('wrap-up') ?? '').includes('#/p/p/s/s-wrap'),
+    JSON.stringify({ inProg: cardByCol.get('in-progress'), wrap: cardByCol.get('wrap-up') }));
+  r7.cleanup();
 }
 
 section('感測器列（sensorLine）：有 q.guard 與 q.escalate 時一併畫出小標籤', 'P2');
