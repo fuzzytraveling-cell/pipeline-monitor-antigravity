@@ -1,6 +1,6 @@
 # 功能：收斂誠實任務板「複製開工交辦」按鈕顯示規則
 
-分級：預測至少 **T2**（會動到程式區 `lib/tasks.mjs` 與測試 `scripts/tasks.test.mjs`、`scripts/ui.test.mjs`、`scripts/lang.test.mjs`，且結案升版 `v0.17.0` 會動到危險清單 `tiers.danger` 上的 `plugin.json`，並更新 `package.json` 與 `AGENTS.md` 文件索引）。T2 要求 A、C、D 與補測試。
+分級：預測至少 **T2**（會動到程式區 `lib/tasks.mjs` 與測試 `scripts/tasks.test.mjs`、`scripts/ui.test.mjs`、`scripts/lang.test.mjs`，且結案升版 `v0.18.0` 會動到危險清單 `tiers.danger` 上的 `plugin.json`，並更新 `package.json` 與 `AGENTS.md` 文件索引）。T2 要求 A、C、D 與補測試。
 
 > 2026-11-27 規劃（對應誠實任務板 `T-20`；Oscar 已先確認「鎖定中」與「問不到／待釐清」一併拿掉複製按鈕，僅「可開工」保留）。
 > 2026-11-27 經 Oscar 回覆「照建議開工」搬入 `docs/進行中/` 施工，並納入規格預審第 1 條補強。
@@ -33,7 +33,7 @@
 > 1. `scripts/tasks.test.mjs` 驗證全 7 欄：`ready` 為 `canCopy === true` 且含正確 `copyPrompt`／`copyLabel`；`blocked`、`spec-waiting`、`in-progress`、`wrap-up`、`archived`、`unknown` 皆為 `canCopy === false`、`copyPrompt === null`、`copyLabel === null`。
 > 2. `scripts/ui.test.mjs` 驗證 7 欄卡片經 `taskBoardBlock` 渲染後，僅 `ready` 出現 `data-copy`／`.tb-copy` 按鈕，其餘 6 欄零複製按鈕且保留進度理由、警示與對話連結（含以真實 `deriveTaskBoard` 產物串接渲染，防假資料脫節 P2／P8）。
 > 3. `scripts/lang.test.mjs` 同步更新 `blocked` 測試假資料為 `canCopy: false`、`copyPrompt: null`、`copyLabel: null`（與 AC-1 一致），英文整頁零中文與禁語；`npm test` 與 `npm run test:clean` 全綠且不碰真實 `~/.pipeline-monitor-agy/`。
-> **技術**：更新 `scripts/tasks.test.mjs`、`scripts/ui.test.mjs`、`scripts/lang.test.mjs`；結案歸檔至 `docs/升級摘要/task-board-copy-button-scope.md` 並同步升版 `package.json`／`plugin.json` 至 `v0.17.0` 與更新 `AGENTS.md` 索引。
+> **技術**：更新 `scripts/tasks.test.mjs`、`scripts/ui.test.mjs`、`scripts/lang.test.mjs`；結案歸檔至 `docs/升級摘要/task-board-copy-button-scope.md` 並同步升版 `package.json`／`plugin.json` 至 `v0.18.0` 與更新 `AGENTS.md` 索引。
 
 ## 混沌推導
 
@@ -55,5 +55,5 @@
 
 - **階段 A 與規格預審**：完成規格撰寫並由獨立 `research` 子 agent 跑過一輪 `spec-precheck`（抓到 1 條 P2／P8：`scripts/lang.test.mjs` 的 `blocked` 假資料應同步清空 `copyPrompt`/`copyLabel`）；經 Oscar 確認「照建議開工」後納入補強並搬入 `docs/進行中/`。
 - **階段 B 實作與測試**：將 [lib/tasks.mjs](../../lib/tasks.mjs) 的 `canCopy` 改為 `column === 'ready'`，非 `ready` 欄位的 `copyPrompt` 與 `copyLabel` 一律設為 `null`；同步更新 [scripts/tasks.test.mjs](../../scripts/tasks.test.mjs)、[scripts/ui.test.mjs](../../scripts/ui.test.mjs)（新增真實 `deriveTaskBoard` 全 7 欄串接 `taskBoardBlock` 渲染驗證）與 [scripts/lang.test.mjs](../../scripts/lang.test.mjs)。
-- **歸檔與升版**：對過 AC-1～AC-3，將 [package.json](../../package.json) 與 [plugin.json](../../plugin.json) 升版至 `v0.17.0`，歸檔本規格至 `docs/升級摘要/task-board-copy-button-scope.md` 並更新 [AGENTS.md](../../AGENTS.md) 與 [docs/ROADMAP.md](../ROADMAP.md)。
-- **上線版本：v0.17.0**
+- **歸檔與升版**：對過 AC-1～AC-3，因主線 `T-16`（`fe2c6d4`）已先佔用 `v0.17.0`，對齊主線時將 [package.json](../../package.json) 與 [plugin.json](../../plugin.json) 順升至 `v0.18.0`，歸檔本規格至 `docs/升級摘要/task-board-copy-button-scope.md` 並更新 [AGENTS.md](../../AGENTS.md) 與 [docs/ROADMAP.md](../ROADMAP.md)。
+- **上線版本：v0.18.0**
