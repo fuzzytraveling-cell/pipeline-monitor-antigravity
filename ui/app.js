@@ -390,7 +390,7 @@ const mark = (text, part, tag = 'b') => { const t = esc(text), m = esc(part ?? '
  *  todo 是「還差什麼」那一版才有的(規格:還差什麼總表 AC-7):要重啟那一句是服務自己講的,舊的服務講不出來——
  *  不算進來的話,併進去、還沒重啟的那段時間,只有點進案件頁的白板才看得到要重啟,首頁一句都不講(魔鬼教官第二輪,R1) */
 function oldServerBanner() {
-  return latest && (!('sharedLines' in latest) || !('stampHelp' in latest) || !('todo' in latest) || !('guardSupport' in latest) || !('precheckSupport' in latest) || !('escalateSupport' in latest) || !('conflictSupport' in latest) || !('brief' in latest) || !('contextScaleSupport' in latest) || !('contextGaugeSupport' in latest) || !('taskBoardSupport' in latest) || !('taskEntryMergeSupport' in latest))
+  return latest && (!('sharedLines' in latest) || !('stampHelp' in latest) || !('todo' in latest) || !('guardSupport' in latest) || !('precheckSupport' in latest) || !('escalateSupport' in latest) || !('conflictSupport' in latest) || !('brief' in latest) || !('briefVisualSupport' in latest) || !('contextScaleSupport' in latest) || !('contextGaugeSupport' in latest) || !('taskBoardSupport' in latest) || !('taskEntryMergeSupport' in latest))
     ? zhEn('<p class="fault" data-tone="amber">🟡 儀表板的服務還在跑舊的程式，有幾句畫不出來——跑 <code>agy-pipeline --serve-restart</code></p>',
       '<p class="fault" data-tone="amber">🟡 The dashboard service is still running the old program, so a few lines can\'t be drawn: run <code>agy-pipeline --serve-restart</code></p>') : '';
 }
@@ -578,10 +578,10 @@ function whiteboard(p) {
   </div>`;
 }
 
-/* ═══ 第一層:工地晨報（方案 A）與案件列表 ═══ */
+/* ═══ 第一層:工地晨報（視覺分區升級）與案件列表 ═══ */
 /**
- * 首頁案件列表上方的「工地晨報」卡（規格:dashboard-brief-card）。
- * 句子全由伺服器照 lib/brief.mjs 算好，與終端機 --brief 同一來源（P2）；
+ * 首頁案件列表上方的「工地晨報」卡（規格:dashboard-brief-card、dashboard-brief-visual-upgrade）。
+ * 句子與結構化分區全由伺服器照 lib/brief.mjs 算好，與終端機 --brief 同一來源（P2）；
  * 已畫在頁頂橫條的項目（onTopBanner）不在網頁卡重複列出，copyText 仍保留完整純文字。
  */
 function briefCard() {
@@ -591,55 +591,196 @@ function briefCard() {
       '<div class="block"><p class="fault" data-tone="amber">🟡 The dashboard service is still running the old program, so the site brief can\'t be drawn: run <code>agy-pipeline --serve-restart</code></p></div>');
   }
   const b = latest.brief;
-  const webGroups = (b.groups ?? []).map((g) => ({ ...g, items: (g.items ?? []).filter((it) => !it.onTopBanner) })).filter((g) => g.items.length > 0);
-  const hasWorkOrAlert = webGroups.some((g) => g.id !== 'cards');
-  const topOnly = !b.clear && !hasWorkOrAlert;
-  const foldKey = 'home|brief';
-  const open = foldOpen(foldKey, hasWorkOrAlert);
-
-  const cardsGroup = webGroups.find((g) => g.id === 'cards') ?? null;
-  const cardCount = cardsGroup ? (Number.isFinite(cardsGroup.total) ? cardsGroup.total : cardsGroup.items.filter((it) => !it.summary).length) : 0;
-  const cardBadge = cardsGroup
-    ? `<span class="brief-badge" data-k="cards">${esc(cardsGroup.badge ?? zhEn(`可開工建議卡 ${cardCount} 張`, `Ready to start: ${cardCount}`))}</span>`
+  const copyText = typeof b.copyText === 'string'
+    ? b.copyText
+    : Array.isArray(b.lines) ? b.lines.join('\n') : '';
+  const copyBtn = copyText
+    ? `<button type="button" class="copy brief-copy" data-copy="${esc(copyText)}">${zhEn('複製純文字晨報', 'Copy plain-text brief')}</button>`
     : '';
-  const workBadges = webGroups.filter((g) => g.id !== 'cards')
-    .map((g) => `<span class="brief-badge" data-k="${esc(g.kind ?? 'unknown')}">${zhEn(`${esc(g.title)} ${g.items.length}`, `${esc(g.title)}: ${g.items.length}`)}</span>`)
-    .join('');
-  const summaryBadges = hasWorkOrAlert ? `${workBadges}${cardBadge}`
-    : topOnly ? `<span class="brief-badge" data-k="unknown">${zhEn('見上方全機提醒', 'See top alerts')}</span>${cardBadge}`
-    : `<span class="brief-badge brief-badge-quiet">${zhEn(`已檢查 ${b.projectCount ?? 0} 個專案 · 未列待辦`, `Checked ${many(b.projectCount ?? 0, 'project')} · none listed`)}</span>${cardBadge}`;
+  const sectionLabel = esc(b.title ?? zhEn('工地晨報（所有專案）', 'Site brief (all projects)'));
 
   const linkOf = (it) => {
     if (!it?.project || it.summary) return null;
     const base = `#/p/${encodeURIComponent(it.project)}`;
     return it.sessionId ? `${base}/s/${encodeURIComponent(it.sessionId)}` : base;
   };
-  const renderItem = (it) => {
-    const href = linkOf(it);
-    const cls = it.summary ? ' class="brief-sum"' : '';
-    return `<li${cls}>${href ? `<a class="brief-link" href="${href}">${esc(it.text)}</a>` : esc(it.text)}</li>`;
-  };
-  const groupsHtml = webGroups.map((g) => `<div class="brief-group" data-g="${esc(g.id)}" data-k="${esc(g.kind ?? 'unknown')}">
-      <div class="brief-gtitle">${esc(g.title)}</div>
-      <ul class="brief-list">${g.items.map(renderItem).join('')}</ul>
-    </div>`).join('');
 
-  const copyText = b.copyText ?? (b.lines ?? []).join('\n');
+  // 第 ③ 層：v0.11–v0.19 舊服務（缺 briefVisualSupport）→ 卡內提示重啟並降級呈現舊 groups（不在前端自組 zones）
+  if (!('briefVisualSupport' in latest)) {
+    const oldWarn = zhEn(
+      '<p class="brief-old-note">🟡 儀表板的服務還在跑舊的程式，工地晨報視覺分區畫不出來——跑 <code>agy-pipeline --serve-restart</code></p>',
+      '<p class="brief-old-note">🟡 The dashboard service is still running the old program, so visual site brief zones can\'t be drawn: run <code>agy-pipeline --serve-restart</code></p>',
+    );
+    if (!Array.isArray(b.groups)) {
+      return `<div class="block">
+        <section class="brief-card" aria-label="${sectionLabel}">
+          <div class="brief-head">
+            <div><h2 class="section serif">${sectionLabel}</h2></div>
+            ${copyBtn}
+          </div>
+          ${oldWarn}
+        </section>
+      </div>`;
+    }
+    const webGroups = b.groups.map((g) => ({ ...g, items: (g.items ?? []).filter((it) => !it?.onTopBanner) })).filter((g) => g.items.length > 0);
+    const hasWorkOrAlert = webGroups.some((g) => g.id !== 'cards');
+    const topOnly = b.clear === false && !hasWorkOrAlert;
+    const foldKey = 'home|brief';
+    const open = foldOpen(foldKey, hasWorkOrAlert);
+    const cardsGroup = webGroups.find((g) => g.id === 'cards') ?? null;
+    const cardCount = cardsGroup ? (Number.isFinite(cardsGroup.total) ? cardsGroup.total : cardsGroup.items.filter((it) => !it?.summary).length) : 0;
+    const cardBadge = cardsGroup
+      ? `<span class="brief-badge" data-k="cards">${esc(cardsGroup.badge ?? zhEn(`可開工建議卡 ${cardCount} 張`, `Ready to start: ${cardCount}`))}</span>`
+      : '';
+    const workBadges = webGroups.filter((g) => g.id !== 'cards')
+      .map((g) => `<span class="brief-badge" data-k="${esc(g.kind ?? 'unknown')}">${zhEn(`${esc(g.title)} ${g.items.length}`, `${esc(g.title)}: ${g.items.length}`)}</span>`)
+      .join('');
+    const summaryBadges = hasWorkOrAlert ? `${workBadges}${cardBadge}`
+      : topOnly ? `<span class="brief-badge" data-k="unknown">${zhEn('見上方全機提醒', 'See top alerts')}</span>${cardBadge}`
+      : `<span class="brief-badge brief-badge-quiet">${zhEn(`已檢查 ${b.projectCount ?? 0} 個專案 · 未列待辦`, `Checked ${many(b.projectCount ?? 0, 'project')} · none listed`)}</span>${cardBadge}`;
+    const renderLegacyItem = (it) => {
+      const href = linkOf(it);
+      const cls = it.summary ? ' class="brief-sum"' : '';
+      return `<li${cls}>${href ? `<a class="brief-link" href="${href}">${esc(it.text)}</a>` : esc(it.text)}</li>`;
+    };
+    const groupsHtml = webGroups.map((g) => `<div class="brief-group" data-g="${esc(g.id)}" data-k="${esc(g.kind ?? 'unknown')}">
+        <div class="brief-gtitle">${esc(g.title)}</div>
+        <ul class="brief-list">${g.items.map(renderLegacyItem).join('')}</ul>
+      </div>`).join('');
+    const clearHtml = b.clear && b.clearLine ? `<p class="brief-clear">${esc(b.clearLine)}</p>` : '';
+    const topOnlyHtml = topOnly && b.topOnlyLine ? `<p class="brief-clear">${esc(b.topOnlyLine)}</p>` : '';
+    const goneHtml = !b.clear && b.goneNote ? `<p class="brief-note">${esc(b.goneNote)}</p>` : '';
+    return `<div class="block">
+      <section class="brief-card" aria-label="${sectionLabel}">
+        <div class="brief-head">
+          <div><h2 class="section serif">${sectionLabel}</h2></div>
+          ${copyBtn}
+        </div>
+        <details class="brief-details" data-fold="${foldKey}"${open ? ' open' : ''}>
+          <summary class="brief-summary"><span class="brief-badges">${summaryBadges}</span></summary>
+          <div class="brief-body">${oldWarn}${clearHtml}${topOnlyHtml}${groupsHtml}${goneHtml}</div>
+        </details>
+      </section>
+    </div>`;
+  }
+
+  // 第 ④ 層：已帶 briefVisualSupport 但 zones／clear 型別不合法 → 誠實降級（不誤掉 topOnly）
+  if (!Array.isArray(b.zones) || typeof b.clear !== 'boolean') {
+    return `<div class="block">
+      <section class="brief-card" aria-label="${sectionLabel}">
+        <div class="brief-head">
+          <div><h2 class="section serif">${sectionLabel}</h2></div>
+          ${copyBtn}
+        </div>
+        <p class="brief-note">${zhEn('問不到視覺化晨報分區資料。', 'Couldn\'t check visual site brief zones.')}</p>
+      </section>
+    </div>`;
+  }
+
+  const webZones = b.zones.map((z) => ({ ...z, items: (z.items ?? []).filter((it) => !it?.onTopBanner) })).filter((z) => z.items.length > 0);
+  const zoneCount = (z) => (Number.isFinite(z?.total) ? z.total : (z?.items ?? []).filter((it) => !it?.summary).length);
+  const hasWorkOrAlert = webZones.some((z) => z.id !== 'cards');
+  const topOnly = !b.clear && !hasWorkOrAlert;
+  const foldKey = 'home|brief';
+  const open = foldOpen(foldKey, hasWorkOrAlert);
+
+  const projectCount = Number(b.projectCount ?? 0);
+  const zeroProjects = projectCount === 0;
+  const zoneById = new Map(webZones.map((z) => [z.id, z]));
+  const countOf = (id) => (zoneById.has(id) ? zoneCount(zoneById.get(id)) : 0);
+
+  const cardsZone = zoneById.get('cards') ?? null;
+  const cardsTotal = cardsZone ? zoneCount(cardsZone) : 0;
+  const cardsTile = cardsZone
+    ? `<span class="brief-tile" data-k="cards"><span class="brief-tile-lbl">${esc(cardsZone.badge ?? zhEn(`可開工待辦 ${cardsTotal}`, `Ready to start: ${cardsTotal}`))}</span></span>`
+    : '';
+
+  let summaryTiles = '';
+  if (zeroProjects && hasWorkOrAlert) {
+    // 0 專案絕不畫四格 0（R1/P5）；若並存 urgent（如故障檔壞行）仍照實顯示
+    const parts = [];
+    const urgentCnt = countOf('urgent');
+    const unkCnt = countOf('unknown');
+    if (urgentCnt > 0) {
+      parts.push(`<span class="brief-tile" data-k="urgent"><span class="brief-tile-lbl">${zhEn('緊急警示', 'Urgent')}</span><span class="brief-tile-cnt">${urgentCnt}</span></span>`);
+    }
+    parts.push(`<span class="brief-tile" data-k="unknown"><span class="brief-tile-lbl">${zhEn('問不到與看不全', 'Couldn\'t check')}</span>${unkCnt > 0 ? `<span class="brief-tile-cnt">${unkCnt}</span>` : ''}</span>`);
+    if (cardsTile) parts.push(cardsTile);
+    summaryTiles = parts.join('');
+  } else if (hasWorkOrAlert) {
+    const coreSpecs = [
+      ['urgent', zhEn('緊急警示', 'Urgent')],
+      ['ask', zhEn('待拍板', 'Needs call')],
+      ['todo', zhEn('進行中', 'In progress')],
+      ['closeable', zhEn('可結案', 'Ready to close')],
+    ];
+    const parts = coreSpecs.map(([id, lbl]) => {
+      const cnt = countOf(id);
+      return `<span class="brief-tile" data-k="${id}"${cnt === 0 ? ' data-empty="1"' : ''}><span class="brief-tile-lbl">${lbl}</span><span class="brief-tile-cnt">${cnt}</span></span>`;
+    });
+    const unkCnt = countOf('unknown');
+    if (unkCnt > 0) {
+      parts.push(`<span class="brief-tile" data-k="unknown"><span class="brief-tile-lbl">${zhEn('問不到與看不全', 'Couldn\'t check')}</span><span class="brief-tile-cnt">${unkCnt}</span></span>`);
+    }
+    if (cardsTile) parts.push(cardsTile);
+    summaryTiles = parts.join('');
+  } else if (topOnly) {
+    summaryTiles = `<span class="brief-tile" data-k="unknown"><span class="brief-tile-lbl">${zhEn('見上方全機提醒', 'See top alerts')}</span></span>${cardsTile}`;
+  } else {
+    summaryTiles = `<span class="brief-tile brief-tile-quiet"><span class="brief-tile-lbl">${zhEn(`已檢查 ${projectCount} 個專案 · 未列待辦`, `Checked ${many(projectCount, 'project')} · none listed`)}</span></span>${cardsTile}`;
+  }
+
+  const renderCard = (z, it) => {
+    const href = linkOf(it);
+    const itemKind = it.itemKind ?? z.kind ?? 'unknown';
+    const projPill = it.projectLabel ? `<span class="brief-proj">${esc(it.projectLabel)}</span>` : '';
+    const tagPill = it.tag ? `<span class="brief-tag" data-item-k="${esc(itemKind)}">${esc(it.tag)}</span>` : '';
+    const arrow = href ? '<span class="brief-arrow" aria-hidden="true">→</span>' : '';
+    const topRow = (projPill || tagPill || arrow)
+      ? `<div class="brief-card-top"><div class="brief-card-tags">${projPill}${tagPill}</div>${arrow}</div>`
+      : '';
+    const titleHtml = it.title ? `<div class="brief-card-title">${esc(it.title)}</div>` : '';
+    const detailText = it.detail ?? it.text ?? '';
+    const detailHtml = detailText ? `<div class="brief-card-detail">${esc(detailText)}</div>` : '';
+    const metaHtml = it.meta ? `<div class="brief-card-meta">${esc(it.meta)}</div>` : '';
+    const inner = `${topRow}${titleHtml}${detailHtml}${metaHtml}`;
+    return href
+      ? `<a class="brief-item-card" href="${href}" data-item-k="${esc(itemKind)}">${inner}</a>`
+      : `<div class="brief-item-card is-static" data-item-k="${esc(itemKind)}">${inner}</div>`;
+  };
+
+  const zonesHtml = webZones.map((z) => {
+    const cnt = zoneCount(z);
+    const cardItems = (z.items ?? []).filter((it) => !it?.summary);
+    const footItems = (z.items ?? []).filter((it) => it?.summary);
+    const cardsHtml = cardItems.map((it) => renderCard(z, it)).join('');
+    const footHtml = footItems.map((it) => `<p class="brief-zone-foot">${esc(it.detail ?? it.text ?? '')}</p>`).join('');
+    return `<section class="brief-zone" data-zone="${esc(z.id)}" data-k="${esc(z.kind ?? 'unknown')}">
+      <div class="brief-zhead"><span class="brief-ztitle">${esc(z.title)}</span><span class="brief-zcnt">${cnt}</span></div>
+      ${cardItems.length ? `<div class="brief-grid">${cardsHtml}</div>` : ''}
+      ${footHtml}
+    </section>`;
+  }).join('');
+
   const clearHtml = b.clear && b.clearLine ? `<p class="brief-clear">${esc(b.clearLine)}</p>` : '';
   const topOnlyHtml = topOnly && b.topOnlyLine ? `<p class="brief-clear">${esc(b.topOnlyLine)}</p>` : '';
   const goneHtml = !b.clear && b.goneNote ? `<p class="brief-note">${esc(b.goneNote)}</p>` : '';
+  const projSub = projectCount > 0
+    ? `<p class="brief-sub">${zhEn(`已檢查 ${projectCount} 個專案`, `Checked ${many(projectCount, 'project')}`)}</p>`
+    : '';
 
   return `<div class="block">
-    <section class="brief-card" aria-label="${esc(b.title ?? zhEn('工地晨報', 'Site brief'))}">
+    <section class="brief-card" aria-label="${sectionLabel}">
       <div class="brief-head">
         <div>
-          <h2 class="section serif">${esc(b.title ?? zhEn('工地晨報（所有專案）', 'Site brief (all projects)'))}</h2>
+          <h2 class="section serif">${sectionLabel}</h2>
+          ${projSub}
         </div>
-        <button type="button" class="copy brief-copy" data-copy="${esc(copyText)}">${zhEn('複製純文字晨報', 'Copy plain-text brief')}</button>
+        ${copyBtn}
       </div>
       <details class="brief-details" data-fold="${foldKey}"${open ? ' open' : ''}>
-        <summary class="brief-summary"><span class="brief-badges">${summaryBadges}</span></summary>
-        <div class="brief-body">${clearHtml}${topOnlyHtml}${groupsHtml}${goneHtml}</div>
+        <summary class="brief-summary"><span class="brief-tiles">${summaryTiles}</span></summary>
+        <div class="brief-body">${clearHtml}${topOnlyHtml}${zonesHtml}${goneHtml}</div>
       </details>
     </section>
   </div>`;

@@ -408,7 +408,7 @@ section('首頁晨報卡（AC-1～AC-4）:伺服器同步帶出 brief、與終�
     && br.groups.find((g) => g.id === 'cards')?.items.some((i) => i.summary && !i.project));
 
   // 真實執行 ui/app.js：首頁看得到晨報卡在案件列表前；專案頁／對話頁不畫
-  const homeUi = uiOf({ generatedAt: Date.now(), projects: [{ name: 'proj a', displayName: 'Proj A', cards: [], sessions: [], suggestions: [] }], brief: br }, { hash: '#/' });
+  const homeUi = uiOf({ generatedAt: Date.now(), briefVisualSupport: true, projects: [{ name: 'proj a', displayName: 'Proj A', cards: [], sessions: [], suggestions: [] }], brief: br }, { hash: '#/' });
   homeUi.render();
   const homeHtml = homeUi.els.app.innerHTML;
   check('首頁把晨報卡畫在案件列表上面', homeHtml.indexOf('class="brief-card"') !== -1 && homeHtml.indexOf('class="brief-card"') < homeHtml.indexOf('class="projects"'));
@@ -424,12 +424,12 @@ section('首頁晨報卡（AC-1～AC-4）:伺服器同步帶出 brief、與終�
     && homeHtml.includes('href="#/p/proj%20a"')
     && !homeHtml.includes('<script>"x"</script>')
     && homeHtml.includes('&lt;script&gt;&quot;x&quot;&lt;/script&gt;'));
-  check('建議卡尾行不掛連結', !/<li class="brief-sum"><a/.test(homeHtml));
+  check('建議卡尾行不掛連結', !/<li class="brief-sum"><a/.test(homeHtml) && !/<p class="brief-zone-foot">[\s\S]*?<a/.test(homeHtml) && homeHtml.includes('class="brief-zone-foot"'));
   check('!clear 且有 goneHidden 時，卡片底部照印 goneNote', homeHtml.includes(escH(br.goneNote)));
   check('有非建議卡待留意項時，預設展開（open）', /<details class="brief-details" data-fold="home\|brief" open>/.test(homeHtml));
 
   // 使用者手動收起後存在 localStorage，重畫不跳回展開
-  const foldUi = uiOf({ generatedAt: Date.now(), projects: [], brief: br }, { fold: new Map([['home|brief', false]]) });
+  const foldUi = uiOf({ generatedAt: Date.now(), briefVisualSupport: true, projects: [], brief: br }, { fold: new Map([['home|brief', false]]) });
   check('手動收起記在 localStorage 後，重畫照舊收起', !/<details class="brief-details" data-fold="home\|brief" open>/.test(foldUi.briefCard()));
 
   // 專案頁與對話頁不畫晨報卡
@@ -441,7 +441,7 @@ section('首頁晨報卡（AC-1～AC-4）:伺服器同步帶出 brief、與終�
   const topOnlyBr = runBrief(makeAll([proj([sess({ id: 'c1', closedAt: '2026-11-01T04:00:00Z' })])], {
     banner: [{ tone: 'amber', text: '🟡 僅頁頂橫條' }],
   }));
-  const topOnlyHtml = uiOf({ generatedAt: Date.now(), projects: [], brief: topOnlyBr }).briefCard();
+  const topOnlyHtml = uiOf({ generatedAt: Date.now(), briefVisualSupport: true, projects: [], brief: topOnlyBr }).briefCard();
   check('僅剩頁頂橫條時：印出 topOnlyLine、預設收起、不畫空框',
     topOnlyHtml.includes(escH(topOnlyBr.topOnlyLine)) && !/<details class="brief-details"[^>]* open>/.test(topOnlyHtml), topOnlyHtml);
 
@@ -449,7 +449,7 @@ section('首頁晨報卡（AC-1～AC-4）:伺服器同步帶出 brief、與終�
   const clearWithCardBr = runBrief(makeAll([proj([sess({ id: 'c1', closedAt: '2026-11-01T04:00:00Z' })], {
     suggestions: [{ id: 'sg2', title: '待開工卡', ts: '2026-11-01T03:00:00Z', cut: [] }],
   })]));
-  const clearCardHtml = uiOf({ generatedAt: Date.now(), projects: [], brief: clearWithCardBr }).briefCard();
+  const clearCardHtml = uiOf({ generatedAt: Date.now(), briefVisualSupport: true, projects: [], brief: clearWithCardBr }).briefCard();
   check('clear === true 且有建議卡時：同時印出 clearLine 與建議卡（不互斥）',
     clearCardHtml.includes(escH(clearWithCardBr.clearLine)) && clearCardHtml.includes('待開工卡') && !/<details class="brief-details"[^>]* open>/.test(clearCardHtml), clearCardHtml);
   check('清零狀態無綠燈與禁語（green/mint/agent-c/passed/all clear/safe/✓/✅）',
@@ -462,7 +462,7 @@ section('首頁晨報卡（AC-1～AC-4）:伺服器同步帶出 brief、與終�
   check('舊服務缺 brief 或 brief 為 null 時明講服務還在跑舊的程式',
     /--serve-restart/.test(noBriefHtml) && /--serve-restart/.test(nullBriefHtml), noBriefHtml + nullBriefHtml);
 
-  // 真實 createApp() /api/status 回傳 brief
+  // 真實 createApp() /api/status 回傳 brief 與 briefVisualSupport
   const monitorDir = mkdtempSync(join(tmpdir(), 'pm-brief-srv-'));
   mkdirSync(join(monitorDir, 'logs'));
   const srv = createApp({ monitorDir, statusShareMs: 0 });
@@ -474,8 +474,12 @@ section('首頁晨報卡（AC-1～AC-4）:伺服器同步帶出 brief、與終�
     });
     rq.on('error', reject); rq.end();
   });
-  check('/api/status 帶有結構完整的 brief 欄位',
-    !!statusJson.brief && typeof statusJson.brief.copyText === 'string' && Array.isArray(statusJson.brief.groups), JSON.stringify(statusJson.brief));
+  check('/api/status 帶有結構完整的 brief 與 briefVisualSupport 欄位',
+    statusJson.briefVisualSupport === true
+    && !!statusJson.brief
+    && typeof statusJson.brief.copyText === 'string'
+    && Array.isArray(statusJson.brief.groups)
+    && Array.isArray(statusJson.brief.zones), JSON.stringify(statusJson.brief));
   await new Promise((r) => srv.close(r));
   rmSync(monitorDir, { recursive: true, force: true });
 }
@@ -501,7 +505,7 @@ section('軟整併 AC-4/AC-2：晨報第 6 區收錄任務板 ready、真實總�
     rTaskOnly.lines.join('\n').includes('【可開工的待辦項目（誠實任務板）】')
     && rTaskOnly.lines.join('\n').includes('T-10 [UI] 「升級任務板」（任務板可開工）')
     && rTaskOnly.lines.join('\n').includes('agy-pipeline --tasks 查看詳情'), rTaskOnly.lines.join('\n'));
-  const taskBadgeHtml = uiOf({ generatedAt: Date.now(), projects: [], brief: rTaskOnly }).briefCard();
+  const taskBadgeHtml = uiOf({ generatedAt: Date.now(), briefVisualSupport: true, projects: [], brief: rTaskOnly }).briefCard();
   check('首頁 briefCard 徽章顯示「可開工任務 1 項」', taskBadgeHtml.includes('可開工任務 1 項'), taskBadgeHtml);
 
   // 任務板 ready + 建議卡並存超過 BRIEF_CARD_CAP（5）：總數為 7（任務 4、建議卡 3），briefCard 徽章不得被截短成 5
@@ -523,9 +527,11 @@ section('軟整併 AC-4/AC-2：晨報第 6 區收錄任務板 ready、真實總�
   check('並存超過上限時只列前 5 筆並印總數 7 項（任務 4 項、建議卡 3 張）',
     rMixed.sections.cards.length === BRIEF_CARD_CAP + 1
     && rMixed.sections.cards[BRIEF_CARD_CAP].includes('共 7 項（任務 4 項、建議卡 3 張'), JSON.stringify(rMixed.sections.cards));
-  const mixedHtml = uiOf({ generatedAt: Date.now(), projects: [], brief: rMixed }).briefCard();
+  const mixedHtml = uiOf({ generatedAt: Date.now(), briefVisualSupport: true, projects: [], brief: rMixed }).briefCard();
   check('首頁 briefCard 徽章顯示真實總數 7（不被截短為 5）',
     mixedHtml.includes('可開工 7 項（任務 4、建議卡 3）'), mixedHtml);
+  check('cards 分區標題計數（brief-zcnt）顯示真實總數 7，不把 summary 尾行多算 1 筆',
+    /<section class="brief-zone" data-zone="cards"[\s\S]*?<span class="brief-zcnt">7<\/span>/.test(mixedHtml), mixedHtml);
 
   // 任務板 broken / unreadable / no-main / counts.unknown > 0 → 進問不到區且打破靜音（clear === false）
   for (const [label, tb] of [
@@ -595,6 +601,141 @@ section('D1 回歸（P8）：真實 collectAll() 下已結案刪檔專案與 90 
   } finally {
     rmSync(monDir, { recursive: true, force: true });
   }
+}
+
+section('視覺化升級 AC-1：todo／closeable 拆分、zones 與非頁頂 groups 一對一吻合、urgent 盲區 itemKind 齊全', 'P2');
+{
+  const todoSess = sess({
+    id: 's-todo',
+    title: '進行中【含特殊括號】「測試」',
+    tier: tierOk([req('C', 'C 打掃', 'missing', '沒有紀錄'), D_OK]),
+  });
+  const closeSess = sess({
+    id: 's-close',
+    title: '可按結案那一個',
+    cwd: '/w/close',
+    card: card({ path: '/w/close' }),
+    tier: tierOk([]),
+  });
+  const badSpecNoClose = sess({
+    id: 's-bad-spec',
+    title: '規格有問題不能進可結案',
+    cwd: '/w/bs',
+    card: card({ path: '/w/bs' }),
+    stages: stagesOf({
+      A: {
+        state: 'done', doneBy: 'claude', doneAt: '2026-11-01T01:00:00Z',
+        specPlace: { name: 'lost', found: 'missing', given: 'docs/規劃中/lost.md' },
+        checklist: { parsed: false, missing: true, file: null, head: null },
+      },
+    }),
+    tier: tierOk([]),
+  });
+  const unkClosed = sess({
+    id: 'c-unk',
+    title: '已結案問不到工作區',
+    closedAt: '2026-11-01T04:00:00Z',
+    cwd: '/w/cu',
+    card: card({ path: '/w/cu', ladder: ladder({ commit: ['unknown', '問不到有沒有沒存的檔案'] }) }),
+  });
+  const pFull = proj([todoSess, closeSess, badSpecNoClose, unkClosed], {
+    name: 'p-vis',
+    displayName: 'VisProj',
+    conflicts: { items: [{ kind: 'unknown', text: '⚠️ 有工作區問不到改動，衝突檢查不全' }] },
+    cards: [
+      card({ path: '/w/main', sensor: { mount: { state: 'broken' } }, ladder: ladder({ push: ['unknown', '問不到 main 推了沒'] }), stagesNote: '⚠️ stages 讀不懂' }),
+    ],
+    suggestions: [{ id: 'sg-v1', title: '後續卡片', ts: '2026-11-01T03:00:00Z', cut: [] }],
+  });
+  const allFull = makeAll([pFull], {
+    banner: [{ tone: 'red', text: '🔴 全機橫條' }],
+    unreadableLine: '另有 2 筆看不懂的故障記號',
+  });
+  const br = runBrief(allFull, { restart: '⚠️ 需重啟', langState: 'broken' });
+
+  eq('closeable 條目獨立於 sections.closeable 且 clear 為 false', br.sections.closeable.length, 1);
+  check('進行中 todo 不包含可按結案對話，closeable 不含規格異常對話',
+    br.sections.todo.some((t) => t.includes('進行中【含特殊括號】'))
+    && !br.sections.todo.some((t) => t.includes('可按結案那一個'))
+    && br.sections.closeable.some((t) => t.includes('可按結案那一個'))
+    && !br.sections.closeable.some((t) => t.includes('規格有問題不能進可結案')));
+  eq('copyText 與 lines.join("\\n") 一致', br.copyText, br.lines.join('\n'));
+
+  const nonTopTexts = br.groups.flatMap((g) => g.items.filter((i) => !i.onTopBanner).map((i) => i.text));
+  const zoneTexts = br.zones.flatMap((z) => z.items.map((i) => i.text));
+  eq('zones 所有條目與濾掉 onTopBanner 的 groups 一對一吻合（數量）', zoneTexts.length, nonTopTexts.length);
+  check('zones 所有條目與濾掉 onTopBanner 的 groups 一對一吻合（內容完全一致）',
+    nonTopTexts.every((t) => zoneTexts.includes(t)) && zoneTexts.every((t) => nonTopTexts.includes(t)));
+
+  const urgentZone = br.zones.find((z) => z.id === 'urgent');
+  eq('urgent 區內全部 6 類盲區項（unreadableLine、p.note、stagesNote、conflict unknown、push unknown、全 unknown 已結案）皆標為 itemKind: unknown',
+    urgentZone?.items.filter((i) => i.itemKind === 'unknown').length, 6);
+
+  const fullHtml = uiOf({ generatedAt: Date.now(), briefVisualSupport: true, projects: [], brief: br }).briefCard();
+  check('網頁渲染 urgent／ask／unknown／todo／closeable／cards 分區，closeable 與 cards 無綠燈禁語',
+    fullHtml.includes('data-zone="urgent"')
+    && fullHtml.includes('data-zone="unknown"')
+    && fullHtml.includes('data-zone="todo"')
+    && fullHtml.includes('data-zone="closeable"')
+    && fullHtml.includes('data-zone="cards"')
+    && !/green|mint|agent-c|passed|all clear|safe|✓|✅/i.test(fullHtml), fullHtml);
+  check('特殊字元與【】「」標題由結構化欄位安全渲染，不殘留未跳脫標籤',
+    fullHtml.includes('進行中【含特殊括號】「測試」') && fullHtml.includes('data-item-k="unknown"'));
+
+  // 單獨驗證「僅剩 closeable 對話」仍打破靜音（clear === false）且正確出現在網頁 closeable 分區
+  const closeOnlyBr = runBrief(makeAll([proj([closeSess])]));
+  eq('只有可按結案對話時 clear === false', closeOnlyBr.clear, false);
+  const closeOnlyHtml = uiOf({ generatedAt: Date.now(), briefVisualSupport: true, projects: [], brief: closeOnlyBr }).briefCard();
+  check('可結案卡無綠燈且渲染 closeable 格子與分區',
+    closeOnlyHtml.includes('data-k="closeable"') && closeOnlyHtml.includes('data-zone="closeable"')
+    && !/green|mint|agent-c|passed|all clear|safe|✓|✅/i.test(closeOnlyHtml));
+}
+
+section('視覺化升級 AC-2：0 專案不畫四格 0、topOnly+cards 不吞卡、靜態卡無假連結、四層舊服務／畸形降級', 'P5');
+{
+  // 1. 0 專案 + 並存故障檔壞行（urgent）→ 不畫四格 0，同時顯示 urgent 與 unknown 格，靜態卡不附 href 與箭頭
+  const zeroWithBadFault = runBrief(makeAll([], { unreadableLine: '另有 1 筆故障壞行' }));
+  const zeroHtml = uiOf({ generatedAt: Date.now(), briefVisualSupport: true, projects: [], brief: zeroWithBadFault }).briefCard();
+  check('0 專案絕不畫四格 0（緊急警示 0／待拍板 0／進行中 0／可結案 0）',
+    !zeroHtml.includes('緊急警示</span><span class="brief-tile-cnt">0')
+    && !zeroHtml.includes('待拍板</span><span class="brief-tile-cnt">0')
+    && !zeroHtml.includes('進行中</span><span class="brief-tile-cnt">0')
+    && !zeroHtml.includes('可結案</span><span class="brief-tile-cnt">0'), zeroHtml);
+  check('0 專案並存故障檔壞行時，<summary> 同時顯示 urgent 與 unknown 格子',
+    zeroHtml.includes('data-k="urgent"') && zeroHtml.includes('data-k="unknown"'), zeroHtml);
+  check('全機靜態卡標為 is-static 且不掛 href 或 brief-arrow',
+    zeroHtml.includes('class="brief-item-card is-static"') && !zeroHtml.includes('<a class="brief-item-card"') && !zeroHtml.includes('class="brief-arrow"'));
+
+  // 2. topOnly + cards → <summary> 保留 cards 徽章，.brief-body 同時顯示 topOnlyLine 與 cards 分區
+  const cleanClosed = sess({ id: 'c1', closedAt: '2026-11-01T04:00:00Z' });
+  const topWithCardsBr = runBrief(makeAll([proj([cleanClosed], {
+    suggestions: [{ id: 'sg-top', title: '不該被吞掉的建議卡', ts: '2026-11-01T03:00:00Z', cut: [] }],
+  })], { banner: [{ tone: 'amber', text: '🟡 僅頁頂橫條' }] }));
+  const topWithCardsHtml = uiOf({ generatedAt: Date.now(), briefVisualSupport: true, projects: [], brief: topWithCardsBr }).briefCard();
+  check('topOnly + cards：保留 cards 徽章與分區且顯示 topOnlyLine',
+    topWithCardsHtml.includes('見上方全機提醒')
+    && topWithCardsHtml.includes('可開工建議卡 1 張')
+    && topWithCardsHtml.includes(escH(topWithCardsBr.topOnlyLine))
+    && topWithCardsHtml.includes('不該被吞掉的建議卡')
+    && /<section class="brief-zone" data-zone="cards"[\s\S]*?<span class="brief-zcnt">1<\/span>/.test(topWithCardsHtml), topWithCardsHtml);
+
+  // 3. 四層降級測試（③ 舊服務缺 briefVisualSupport、畸形缺 groups、④ 有旗標但缺 zones／clear）
+  const legacyBr = runBrief(makeAll([proj([sess({ id: 's-ask', title: '舊服務待拍板', tier: tierOk([D_OK]), card: card({ ladder: ladder({ push: ['pending', 'main 未推'] }) }) })])]));
+  const legacyHtml = uiOf({ generatedAt: Date.now(), projects: [], brief: legacyBr }).briefCard();
+  check('第 ③ 層（缺 briefVisualSupport 但有合法 groups）：卡內印重啟黃條、保留舊 groups 與複製鈕',
+    legacyHtml.includes('brief-old-note') && legacyHtml.includes('--serve-restart')
+    && legacyHtml.includes('class="brief-group"') && legacyHtml.includes('data-copy='), legacyHtml);
+
+  const legacyMalformedHtml = uiOf({ generatedAt: Date.now(), projects: [], brief: { title: '工地晨報', copyText: 'x' } }).briefCard();
+  check('第 ③ 層畸形（缺 groups 陣列）：僅顯重啟黃條＋複製鈕，絕不誤掉 topOnly',
+    legacyMalformedHtml.includes('--serve-restart') && legacyMalformedHtml.includes('data-copy=') && !legacyMalformedHtml.includes('見上方全機提醒'), legacyMalformedHtml);
+
+  const badZonesHtml = uiOf({ generatedAt: Date.now(), briefVisualSupport: true, projects: [], brief: { title: '工地晨報', copyText: '完整純文字', zones: null, clear: 'nope' } }).briefCard();
+  check('第 ④ 層（有 briefVisualSupport 但缺合法 zones／clear）：誠實報問不到分區資料、保留複製鈕、不誤報舊服務與 topOnly',
+    badZonesHtml.includes('問不到視覺化晨報分區資料')
+    && badZonesHtml.includes('data-copy="完整純文字"')
+    && !badZonesHtml.includes('--serve-restart')
+    && !badZonesHtml.includes('見上方全機提醒'), badZonesHtml);
 }
 
 process.exit(summary());

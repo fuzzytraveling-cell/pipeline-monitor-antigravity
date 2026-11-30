@@ -313,6 +313,29 @@ section('CSS 單一來源、零硬編碼色碼、零綠色狀態、減少動態�
   check('.ctx-* 樣式絕不使用薄荷綠（--color-agent-c / --color-mint，P10）',
     !/--color-agent-c|--color-mint/.test(ctxCss), ctxCss);
 
+  // 首頁工地晨報視覺分區與全站三處 5 色語意統一（規格：dashboard-brief-visual-upgrade AC-3/AC-4）
+  const briefVars = [...new Set([...varsCss.matchAll(/(--color-brief-[a-z0-9-]+)\s*:/gi)].map((m) => m[1]))];
+  check('首頁晨報雙主題色票 --color-brief-* 皆成對定義於 :root 與 :root[data-theme="day"]',
+    briefVars.length >= 10 && briefVars.every((v) => dayBlock.includes(`${v}:`)), briefVars.join(','));
+  const briefCss = cleanUi.match(/\.brief-[^{]*\{[^}]*\}/g)?.join('\n') ?? '';
+  const tcardCss = cleanUi.match(/\.tcard[^{]*\{[^}]*\}/g)?.join('\n') ?? '';
+  check('.brief-* 與 .tcard 樣式絕不使用薄荷綠（--color-agent-c / --color-mint，P10）',
+    !/--color-agent-c|--color-mint/.test(`${briefCss}\n${tcardCss}`), `${briefCss}\n${tcardCss}`);
+  check('全站 5 色語意統一：晨報 cards 改用 --color-lilac-ink 且禁用 --color-marker-yellow；closeable 用 --color-marker-yellow',
+    /\.brief-badge\[data-k="cards"\][^{]*\{[^}]*--color-lilac-ink/.test(cleanUi)
+    && /\.brief-zone\[data-k="cards"\][^{]*\{[^}]*--color-lilac-ink/.test(cleanUi)
+    && !/\.brief-(?:badge|tile|zone|group)\[data-k="cards"\][^{]*\{[^}]*--color-marker-yellow/.test(cleanUi)
+    && /\.brief-zone\[data-k="closeable"\][^{]*\{[^}]*--color-marker-yellow/.test(cleanUi)
+    && /\.brief-tile\[data-k="closeable"\][^{]*\{[^}]*--color-marker-yellow/.test(cleanUi));
+  check('全站 5 色語意統一：誠實任務板 .tcard 邊色對齊白板（ready 紫／spec-waiting 紅／in-progress 藍／wrap-up 黃）且白天保留 border-left-color: var(--ink)',
+    /\.tcard\[data-col="ready"\]\s*\{[^}]*--ink:\s*var\(--color-lilac-ink\)/.test(cleanUi)
+    && /\.tcard\[data-col="spec-waiting"\]\s*\{[^}]*--ink:\s*var\(--color-marker-red\)/.test(cleanUi)
+    && /\.tcard\[data-col="in-progress"\]\s*\{[^}]*--ink:\s*var\(--color-marker-blue\)/.test(cleanUi)
+    && /\.tcard\[data-col="wrap-up"\]\s*\{[^}]*--ink:\s*var\(--color-marker-yellow\)/.test(cleanUi)
+    && !/\.tcard\[data-col="spec-waiting"\]\s*\{[^}]*--color-marker-yellow/.test(cleanUi)
+    && !/\.tcard\[data-col="wrap-up"\]\s*\{[^}]*--color-marker-red/.test(cleanUi)
+    && /\[data-theme="day"\]\s+\.tcard\s*\{[^}]*border-left-color:\s*var\(--ink\)/.test(cleanUi));
+
   const keyframes = [...cleanUi.matchAll(/@keyframes\s+([a-z0-9-]+)/gi)].map((m) => m[1]);
   const reduceCss = [...cleanUi.matchAll(/@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{([\s\S]*?\n\})/g)].map((m) => m[1]).join('\n');
   const animatedRules = [...cleanUi.matchAll(/([^{}\n]+)\{[^}]*\banimation(?:-name)?\s*:\s*([a-z0-9-]+)/gi)]

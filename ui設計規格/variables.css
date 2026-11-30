@@ -198,6 +198,18 @@
   --color-ctx-compact-border: rgba(255, 196, 0, 0.65);
   --color-ctx-compact-text: #ffd447;
 
+  /* 首頁工地晨報視覺分區（夜間藍圖 HUD 風，規格：dashboard-brief-visual-upgrade，禁用綠色） */
+  --color-brief-zone-bg: rgba(12, 20, 38, 0.72);
+  --color-brief-zone-border: #25344d;
+  --color-brief-item-bg: rgba(15, 23, 41, 0.92);
+  --color-brief-item-hover: #172542;
+  --color-brief-tile-bg: rgba(15, 23, 41, 0.88);
+  --color-brief-tile-empty-bg: rgba(10, 16, 29, 0.55);
+  --color-brief-tile-empty-border: #25334d;
+  --color-brief-pill-bg: rgba(37, 51, 77, 0.58);
+  --color-brief-stripe-a: #ff5c6c;
+  --color-brief-stripe-b: #141925;
+
   /* 字：一般的句子用系統的無襯線字（中文是蘋方）；指令、檔名、數字照舊等寬 */
   --font-body: -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
 }
@@ -253,4 +265,16 @@
   --color-ctx-compact-bg: #fde9e1;
   --color-ctx-compact-border: #f37a0a;
   --color-ctx-compact-text: #b84a00;
+
+  /* 首頁工地晨報視覺分區（白天工地白板紙卡風，規格：dashboard-brief-visual-upgrade，禁用綠色） */
+  --color-brief-zone-bg: #fcfdfd;
+  --color-brief-zone-border: #d5d9dd;
+  --color-brief-item-bg: #fffdfa;
+  --color-brief-item-hover: #f6f3f1;
+  --color-brief-tile-bg: #f6f3f1;
+  --color-brief-tile-empty-bg: #fcfaf7;
+  --color-brief-tile-empty-border: #cecac8;
+  --color-brief-pill-bg: #f1ede9;
+  --color-brief-stripe-a: #dc4a3d;
+  --color-brief-stripe-b: #fffdfa;
 }

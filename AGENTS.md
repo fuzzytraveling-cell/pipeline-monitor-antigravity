@@ -106,7 +106,7 @@
 | 案件頁的「還差什麼」白板、F 工地主任、`--todo`；主任（建議下一步、開卡、收尾） | [還差什麼總表](docs/升級摘要/還差什麼總表.md)；主任技能（第二段）：[主任技能](docs/升級摘要/主任技能.md)；主任動手收尾（第三段）：[主任動手收尾](docs/升級摘要/主任動手收尾.md)；F 那一格改條列、寫規格時不亮燈、工班戴工地帽：[主任條列與工地帽](docs/升級摘要/主任條列與工地帽.md) |
 | Antigravity 專用版（方案 B）移植與地基 | v0.1 地基（感測器、收工門禁、看板、rules、6 支 skill）：[antigravity-v01-foundation](docs/升級摘要/antigravity-v01-foundation.md) |
 | 多 worktree 並發改動衝突偵測 | [worktree-conflict-detection](docs/升級摘要/worktree-conflict-detection.md) |
-| 定時工地巡檢晨報（`--brief`／`--quiet-if-clear`）與首頁晨報卡 | [brief-patrol-command](docs/升級摘要/brief-patrol-command.md)；儀表板首頁晨報卡：[dashboard-brief-card](docs/升級摘要/dashboard-brief-card.md) |
+| 定時工地巡檢晨報（`--brief`／`--quiet-if-clear`）與首頁晨報卡 | [brief-patrol-command](docs/升級摘要/brief-patrol-command.md)；儀表板首頁晨報卡：[dashboard-brief-card](docs/升級摘要/dashboard-brief-card.md)；視覺化升級：[dashboard-brief-visual-upgrade](docs/升級摘要/dashboard-brief-visual-upgrade.md) |
 | 對話 Context Token 真實量表與歷史比例尺 | [context-token-scale](docs/升級摘要/context-token-scale.md)；視覺化儀表：[context-token-visual-gauge](docs/升級摘要/context-token-visual-gauge.md) |
 | 舊規格與已知死法即時反查（`--round precheck`／`--round D`／`--context`） | [legacy-spec-lookup](docs/升級摘要/legacy-spec-lookup.md) |
 | 工地復盤官技能（`retrospect`）與近期卡關純事實盤點（`--retrospect`） | [retrospect-skill](docs/升級摘要/retrospect-skill.md) |

@@ -977,7 +977,7 @@ function enWorld() {
     const brief = briefReport(baseAll, todo, { ago });
     return { generatedAt: NOW, retainDays: 90, lang: 'en', langNote: null, ...baseAll, todo, brief,
       sharedLines: { calledNotPassed: calledIsNotPassed() }, stampHelp: { commit: 'commit: …', stamp: 'stamp (agy-pipeline --checkpoint): …', order: 'Always commit before stamping' },
-      contextScaleSupport: true, contextGaugeSupport: true, taskBoardSupport: true, taskEntryMergeSupport: true };
+      contextScaleSupport: true, contextGaugeSupport: true, taskBoardSupport: true, taskEntryMergeSupport: true, briefVisualSupport: true };
   }));
 }
 
@@ -999,9 +999,43 @@ section('英文那一頁(真的跑 ui/app.js):案件列表、專案頁、對話�
     const td = todoBoard(cleanAll, { ago: () => '1 minute ago' });
     return briefReport(cleanAll, td, { ago: () => '1 minute ago' });
   });
-  const enClearHtml = uiOf({ generatedAt: NOW, projects: [], brief: enClear, lang: 'en' }, { lang: 'en' }).briefCard();
+  const enClearHtml = uiOf({ generatedAt: NOW, briefVisualSupport: true, projects: [], brief: enClear, lang: 'en' }, { lang: 'en' }).briefCard();
   noZh('英文晨報卡(clear + goneHidden):沒有中文', strip(enClearHtml));
   check('英文晨報卡(clear + goneHidden):沒有全形空白與禁語', !enClearHtml.includes('\u3000') && !/\bpassed\b|\ball clear\b|\bverified\b|\bsafe\b|✓|✅/i.test(strip(enClearHtml)), strip(enClearHtml));
+  // 英文視覺化晨報全分區、topOnly+cards、第 ③ 層與第 ④ 層降級檢查
+  const enVisBr = en(() => {
+    const agoEn = () => '2 minutes ago';
+    const dClose = { id: 's-c', title: 'Closeable work', cwd: '/w/c', lastTs: T(-60), lastSaidAt: T(-120), closedAt: null,
+      stages: [{ id: 'A', name: 'Spec', skill: 'spec', state: 'passed', doneBy: 'claude', doneAt: T(-200), checklist: { parsed: true, total: 1, checked: 1, unmarked: 0, pending: 0 } }, { id: 'B', name: 'Code', type: 'main-conversation', state: 'main', nodAt: T(-150) }],
+      tier: { state: 'ok', lines: { reqs: [], main: null } },
+      card: { path: '/w/c', gone: false, notGit: false, ladder: { steps: [{ id: 'commit', state: 'done', text: 'Committed' }, { id: 'merge', state: 'done', text: 'Merged' }, { id: 'push', state: 'done', text: 'Pushed' }] } } };
+    const visAll = {
+      projects: [{
+        name: 'en-vis', displayName: 'EnVis', mainRoot: '/w/c', optedOut: null, optedOutLine: null, emptyLine: null,
+        cards: [dClose.card], sessions: [dClose],
+        conflicts: { items: [{ kind: 'unknown', text: 'Incomplete conflict check' }] },
+        suggestions: [{ id: 'sg-en', title: 'Next card', ts: T(-30), cut: [] }],
+      }],
+      faults: { banner: [], unreadableLine: '1 unreadable fault entry' },
+    };
+    return briefReport(visAll, todoBoard(visAll, { ago: agoEn }), { ago: agoEn });
+  });
+  const enVisHtml = strip(uiOf({ generatedAt: NOW, briefVisualSupport: true, projects: [], brief: enVisBr, lang: 'en' }, { lang: 'en' }).briefCard());
+  const enTopCardHtml = strip(uiOf({
+    generatedAt: NOW, briefVisualSupport: true, projects: [], lang: 'en',
+    brief: { ...enClear, clear: false, clearLine: null, topOnlyLine: 'Aside from top alerts, none listed.', zones: [{ id: 'cards', title: 'Ready to start', kind: 'cards', total: 1, badge: 'Ready to start: 1', items: [{ text: 'Card 1', project: 'p', projectLabel: 'P', title: 'Card 1', detail: 'Detail', tag: 'Suggestion card', itemKind: 'cards' }] }] },
+  }, { lang: 'en' }).briefCard());
+  const enLegacyHtml = strip(uiOf({ generatedAt: NOW, projects: [], brief: enVisBr, lang: 'en' }, { lang: 'en' }).briefCard());
+  const enBadZonesHtml = strip(uiOf({ generatedAt: NOW, briefVisualSupport: true, projects: [], brief: { title: 'Site brief', copyText: 'x', zones: null, clear: null }, lang: 'en' }, { lang: 'en' }).briefCard());
+  for (const [label, txt] of [
+    ['英文:視覺晨報全分區', enVisHtml],
+    ['英文:視覺晨報 topOnly+cards', enTopCardHtml],
+    ['英文:視覺晨報第 ③ 層舊服務降級', enLegacyHtml],
+    ['英文:視覺晨報第 ④ 層缺 zones 降級', enBadZonesHtml],
+  ]) {
+    noZh(label, txt);
+    check(`${label}:無全形空白與禁語`, !txt.includes('\u3000') && !/\bpassed\b|\ball clear\b|\bverified\b|\bsafe\b|✓|✅/i.test(txt), txt.slice(0, 200));
+  }
   // 舊的服務(沒給新欄位)那幾種:講服務還在跑舊的程式,英文
   const olds = uiOf({ generatedAt: NOW, projects: [{ name: 'p', mainRoot: '/p', optedOut: { at: T(-60) }, cards: [], sessions: [], suggestions: [] }], lang: 'en' }, { lang: 'en' });
   olds.loc.hash = '#/p/p';
