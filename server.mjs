@@ -12,6 +12,7 @@
  */
 import { createServer } from 'node:http';
 import { readFileSync, appendFileSync, existsSync, realpathSync, statSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { join, dirname, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import process from 'node:process';
@@ -93,7 +94,7 @@ function appVersion() {
 const STATUS_SHARE_MS = 4000;
 
 /** monitorDir 可以注入,測試才能在自己的暫存資料夾裡跑;預設就是這個資料夾。programDir:這個服務的程式在哪(測試才換得掉) */
-export function createApp({ monitorDir = HERE, statusShareMs = STATUS_SHARE_MS, programDir = HERE } = {}) {
+export function createApp({ monitorDir = HERE, statusShareMs = STATUS_SHARE_MS, programDir = HERE, home = undefined } = {}) {
   // 這個服務是哪一刻開始跑的。常駐的服務跑的是那一刻讀進來的程式:之後合併、改檔,它不會知道——
   // 不講出來,總表就照舊程式的算法講話。所以每次都比一次:它用到的程式改過了,總表最上面就講要重啟(規格:還差什麼總表 AC-7)
   const bootMs = Date.now();
@@ -145,7 +146,7 @@ export function createApp({ monitorDir = HERE, statusShareMs = STATUS_SHARE_MS, 
         // 不然合併之後重啟服務,分頁跑的還是舊畫面,每幾秒拿新資料用舊的畫法畫,會把新欄位畫錯(魔鬼教官 2026-09-21,L20 的形狀)
         // lang:這份資料是哪一種(AC-7)——畫面照它,不照按鈕記的;舊的服務沒有這一欄,畫面當成中文。langNote:設定檔讀不懂或沒權限讀的那一句
         // todo:首頁最上面那一張總表(規格:還差什麼總表)。只從這一次算好的資料組,不另問 git;要不要重啟是服務自己講的
-        const all = collectAll({ monitorDir });
+        const all = collectAll({ monitorDir, ...(home !== undefined ? { home } : {}) });
         const langNote = L.state === 'broken' ? langBrokenLine() : L.state === 'unreadable' ? langUnreadableLine() : null;
         const todo = todoBoard(all, { restart: restartLine(serveState()) });
         const brief = briefReport(all, todo, { langState: L.state });
@@ -310,7 +311,7 @@ function isMain() {
   try { return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1] ?? ''); } catch { return false; }
 }
 if (isMain()) {
-  const app = createApp();
+  const app = createApp({ home: homedir() });
   // ⚠️ 埠被佔走要講人話再退出——launchd 會每 10 秒再試,看紀錄檔的人要看得懂它為什麼一直起不來
   // 這兩句是事後才印的(不在任何一個回覆裡),各自讀一次語言設定
   app.on('error', (e) => {

@@ -111,6 +111,7 @@
 | 舊規格與已知死法即時反查（`--round precheck`／`--round D`／`--context`） | [legacy-spec-lookup](docs/升級摘要/legacy-spec-lookup.md) |
 | 工地復盤官技能（`retrospect`）與近期卡關純事實盤點（`--retrospect`） | [retrospect-skill](docs/升級摘要/retrospect-skill.md) |
 | 誠實任務板、F 主任派工／清理／歸檔與新版 Antigravity ROADMAP | [honest-task-board-director-dispatch](docs/升級摘要/honest-task-board-director-dispatch.md)；建議卡與任務板軟整併：[merge-suggestions-into-task-board](docs/升級摘要/merge-suggestions-into-task-board.md)；複製開工交辦按鈕收斂：[task-board-copy-button-scope](docs/升級摘要/task-board-copy-button-scope.md) |
+| 對話標題自動抓重點（Antigravity 標題、規格標題與去噪核心句，儀表板與白板共用） | [smart-conversation-title](docs/升級摘要/smart-conversation-title.md) |
 
 每一列只寫「什麼情況、讀哪一份」。結案日期、實況還沒看過、還待你決定的事，寫在那份規格自己的施作紀錄裡——
 寫在這裡就是第二個真相來源，而且這一頁每個對話都會整份讀一次。新的規格放進最貼近的那一列；找不到才開新的一列。

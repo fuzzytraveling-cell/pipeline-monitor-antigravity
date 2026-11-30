@@ -24,6 +24,7 @@
  */
 
 import { readFileSync, realpathSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import process from 'node:process';
 import { gitContext, withClock, withGitMemo, dirtyPaths, ago, real } from './lib/git.mjs';
@@ -39,6 +40,7 @@ import { HERE, LOG_DIR, gatherChange, stageFacts, sessionFromEnv } from './lib/c
 import { renderSensor, render, renderConflicts, renderContextScale } from './lib/cliView.mjs';
 import { resolveCliContext } from './lib/contextScale.mjs';
 import { renderStages } from './lib/cliStages.mjs';
+import { loadStages } from './lib/rounds.mjs';
 import { renderTier, doTierInit, doTierOff, doTierReview, doTierChecked, doTierLater, doTierSet, doTierRetract } from './lib/cliTier.mjs';
 import { doCheckpoint } from './lib/cliStamp.mjs';
 import { doClear, doSpec, doReport, doPrecheck, doSuggest } from './lib/cliReport.mjs';
@@ -53,13 +55,14 @@ import { readLang, withLang, zhEn, langBrokenLine, langUnreadableLine, doLang } 
 /* ══════════════════════════ main ══════════════════════════ */
 
 async function main(L = { lang: 'zh', state: 'ok' }) {
+  const userHome = homedir();
   const argv = process.argv.slice(2);
   const at = (flag) => argv.indexOf(flag);
   // 旗標後面的自由文字(理由、資料夾),遇到下一個旗標就停
   const after = (flag) => argv.slice(at(flag) + 1).filter((a) => !a.startsWith('--'));
 
   // 定時工地巡檢晨報:不需要站在 git 專案裡;擺在 --lang 與語言警示之前,統一拒收不認得的引數並由 doBrief 納入語言狀態(P2/P4)
-  if (at('--brief') !== -1) return doBrief(argv, { langState: L.state });
+  if (at('--brief') !== -1) return doBrief(argv, { langState: L.state, home: userHome });
   // 工地復盤官純事實盤點:擺在 --lang 與其他寫檔旗標之前統一驗證整包 argv,防止誤混寫檔旗標安靜改檔(規格:retrospect-skill AC-2,P2/P4)
   if (at('--retrospect') !== -1) return doRetrospect(argv, { langState: L.state });
 
@@ -70,7 +73,7 @@ async function main(L = { lang: 'zh', state: 'ok' }) {
   else if (L.state === 'unreadable') console.log(langUnreadableLine());
 
   // 還差什麼:所有專案一起看,不需要站在 git 專案裡(規格:還差什麼總表 AC-8)
-  if (at('--todo') !== -1) return doTodo();
+  if (at('--todo') !== -1) return doTodo({ home: userHome });
 
   // 儀表板的背景服務(launchd):裝／拆／重啟／狀態,以及用瀏覽器打開。都不需要站在 git 專案裡
   const serveFlag = ['--serve-install', '--serve-uninstall', '--serve-restart', '--serve-status'].find((f) => at(f) !== -1);
@@ -103,9 +106,9 @@ async function main(L = { lang: 'zh', state: 'ok' }) {
   }
   if (at('--on') !== -1 || at('--off') !== -1) return doMount(ctx, at('--on') !== -1);
   // 這個專案的建議卡:要知道是哪個專案,不需要有 commit(規格:主任技能 AC-7)
-  if (at('--cards') !== -1) return doCards(ctx);
+  if (at('--cards') !== -1) return doCards(ctx, { home: userHome });
   // 誠實任務板:純唯讀推導,不需要有 commit(規格:honest-task-board-director-dispatch AC-1)
-  if (at('--tasks') !== -1) return doTasks(ctx);
+  if (at('--tasks') !== -1) return doTasks(ctx, { home: userHome });
   // 舊規格與已知死法即時反查:不需要有 commit、也不讀事件檔(規格:legacy-spec-lookup AC-4)
   if (at('--context') !== -1) return doContext(ctx, argv);
   // 分級的設定不需要有 commit
@@ -115,7 +118,7 @@ async function main(L = { lang: 'zh', state: 'ok' }) {
   if (at('--tier-checked') !== -1) return doTierChecked(ctx, after('--tier-checked').join(' '));
 
   // 紀錄只讀一次（合併最新 Antigravity transcript.jsonl）:感測器那行、五關那段、分級、--decide/--clear/--wrap 共用同一份
-  const ev = loadEvents(LOG_DIR, ctx.project, { sessionId: sessionFromEnv(), cwd: ctx.root });
+  const ev = loadEvents(LOG_DIR, ctx.project, { sessionId: sessionFromEnv(), cwd: ctx.root, home: userHome });
   // 這台電腦的故障(全機一份,儀表板同一個函式):最上面那一行、感測器那一行、五關那段共用。
   // 搬家還沒搬完也算在這裡,跟故障同一個位置講(規格:紀錄搬到固定的家 AC-5)
   const faults = faultsNow(LOG_DIR, { retainDays: RETAIN_DAYS, move: moveState() });
@@ -125,10 +128,13 @@ async function main(L = { lang: 'zh', state: 'ok' }) {
       renderSensor(ctx, normEv, faults);
       console.log(zhEn('這個專案還沒有任何 commit,所以還沒有版本可以回去。', 'This project has no commits yet, so there\'s no version to go back to.'));
       const dirtySet = dirtyPaths(ctx.root);
+      const { stages } = loadStages(HERE, ctx.root, ctx.mainRoot);
       const conflicts = projectConflictsFor({
         monitorDir: HERE,
         ctx,
         ev: normEv,
+        home: userHome,
+        stages,
         current: {
           hasCommits: false,
           health: null,
@@ -147,6 +153,8 @@ async function main(L = { lang: 'zh', state: 'ok' }) {
         sessionId: sessionFromEnv(),
         retainDays: RETAIN_DAYS,
         agoFn: ago,
+        home: userHome,
+        stages,
       }));
       return 0;
     });
@@ -165,7 +173,7 @@ async function main(L = { lang: 'zh', state: 'ok' }) {
     return doSuggest(ctx, after('--suggest').join(' '), stdin);
   }
   // 主任收尾(規格:主任動手收尾):併、推、重啟、蓋章,一步一次,要帶你在主任問完之後說的原話
-  if (at('--wrap') !== -1) return doWrap(ctx, ev, after('--wrap'));
+  if (at('--wrap') !== -1) return doWrap(ctx, ev, after('--wrap'), { home: userHome });
   // 蓋章前先看還有沒有一關的結論沒了結(紀錄要帶進去;規格:主任動手收尾 AC-5)
   if (at('--checkpoint') !== -1) return doCheckpoint(ctx, ev);
 
@@ -182,10 +190,13 @@ async function main(L = { lang: 'zh', state: 'ok' }) {
     }
 
     info.faults = faults;
+    info.home = userHome;
     info.conflicts = projectConflictsFor({
       monitorDir: HERE,
       ctx,
       ev: normEv,
+      home: userHome,
+      stages: facts.stages,
       current: {
         health: info.h,
         base: info.base,
@@ -203,6 +214,8 @@ async function main(L = { lang: 'zh', state: 'ok' }) {
       sessionId: sessionFromEnv(),
       retainDays: RETAIN_DAYS,
       agoFn: ago,
+      home: userHome,
+      stages: facts.stages,
     });
     render(ctx, normEv, info);
     renderStages(ctx, normEv, facts, info);

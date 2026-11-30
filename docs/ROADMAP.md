@@ -54,7 +54,7 @@
 
 ---
 
-## Antigravity 專用版已上線里程碑（`v0.1.0` – `v0.18.0`）
+## Antigravity 專用版已上線里程碑（`v0.1.0` – `v0.19.0`）
 
 | 版本 | 里程碑 | 規格摘要 |
 |---|---|---|
@@ -74,6 +74,7 @@
 | **v0.16.0** | **建議卡與誠實任務板軟整併**：有任務板專案 0 未開始卡時自動將舊 `--suggest` 建議卡收折為歷史折疊列（零丟失）、無任務板小專案維持輕量兜底、`director`／`retrospect` 於有任務板改採任務板單軌草稿，並對齊 `--todo`/`--cards`/`--suggest`/`--brief`/首頁晨報卡 | [merge-suggestions-into-task-board](升級摘要/merge-suggestions-into-task-board.md) |
 | **v0.17.0** | **對話記憶量表視覺化儀表**：以本專案真實歷史比例尺視覺化呈現對話目前用量、峰值、歷史通常值與最高值及壓縮標記，支援日間／夜間工班配色且零假百分比 | [context-token-visual-gauge](升級摘要/context-token-visual-gauge.md) |
 | **v0.18.0** | **收斂誠實任務板「複製開工交辦」按鈕顯示規則**：將 `canCopy` 改為白名單 `column === 'ready'`，非可開工 6 欄一律清空 `copyPrompt`/`copyLabel` 並維持純進度提醒與對話連結 | [task-board-copy-button-scope](升級摘要/task-board-copy-button-scope.md) |
+| **v0.19.0** | **對話標題自動抓重點**：以單一真相來源 `lib/title.mjs` 依「顯式標題 → Antigravity `.pbtxt` 門牌 → 唯一連結規格 H1 → 派工標題 → 去噪核心句 → 誠實退回第一句」6 層優先序統一儀表板、白板、晨報、任務板、衝突、記憶量表與終端機標題，並守住 R1／P2／P4／P7／P8 | [smart-conversation-title](升級摘要/smart-conversation-title.md) |
 
 （更早期的分叉前設計規格保留於 `docs/升級摘要/` 作為架構脈絡參考，例如 [五關自動結案](升級摘要/五關自動結案.md)、[還差什麼總表](升級摘要/還差什麼總表.md)、[主任技能](升級摘要/主任技能.md)、[主任動手收尾](升級摘要/主任動手收尾.md)、[儀表板與終端機中英切換](升級摘要/儀表板與終端機中英切換.md)。）
 

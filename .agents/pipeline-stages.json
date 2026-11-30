@@ -34,13 +34,12 @@
       "lib/cliDispatch.mjs"
     ],
     "checked": {
-      "at": "2026-11-27T06:08:41.358Z",
-      "said": "1.照建議",
+      "at": "2026-11-30T05:48:25.349Z",
+      "said": "lib/title.mjs 僅為唯讀標題解析，留在一般程式區（不進危險清單）",
       "by": "ai",
-      "commit": "c3d556bd83d1961ff225d4263bfad568dc1f8996",
+      "commit": "c837139147e692275e3bb5a9ad497d28c253a441",
       "files": [
-        "lib/cliDispatch.mjs",
-        "lib/tasks.mjs"
+        "lib/title.mjs"
       ]
     }
   }
