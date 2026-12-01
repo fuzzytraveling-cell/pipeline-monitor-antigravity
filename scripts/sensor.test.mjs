@@ -13,7 +13,7 @@
 import { execFileSync } from 'node:child_process';
 import {
   writeFileSync, mkdtempSync, readFileSync, rmSync, mkdirSync, readdirSync, existsSync,
-  appendFileSync, chmodSync, utimesSync, statSync, openSync, writeSync, readSync, closeSync,
+  appendFileSync, chmodSync, utimesSync, statSync, openSync, writeSync, readSync, closeSync, symlinkSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname, basename } from 'node:path';
@@ -629,6 +629,80 @@ section('魔鬼教官第一輪回歸：coalesceRuns 保留 head、_fromTranscrip
     '先在主資料夾看@/proj|/chaos-check@/proj/.wt|收到@/proj/.wt');
   eq('sessionsOf 最後所在仍是 worktree（不被最後一句拉回主資料夾）', sessionsOf(moved).find((s) => s.id === 's-mv')?.cwd, '/proj/.wt');
   rmSync(tDir, { recursive: true, force: true });
+}
+
+section('無工作區對話不退回外掛目錄（hook.sh 拿掉 pwd 退路）：從 git 專案啟動零誤寫、無效領先項不遮蔽後續有效路徑', 'P8');
+{
+  const pluginRepo = makeRepo({ files: { 'plugin.json': '{"name":"agy-pipeline"}\n' } });
+  const targetRepo = makeRepo({ files: { 'a.js': '1\n' } });
+  const plainDir = mkdtempSync(join(tmpdir(), 'pm-plain-hook-'));
+  const symHost = mkdtempSync(join(tmpdir(), 'pm-sym-hook-'));
+  const symLink = join(symHost, 'repo-link');
+  symlinkSync(targetRepo.dir, symLink);
+
+  const runFromPlugin = (payload) => {
+    const logDir = mkdtempSync(join(tmpdir(), 'pm-nopwd-'));
+    let code = 0, stdout = '';
+    try {
+      stdout = execFileSync('sh', [join(ROOT, 'hook.sh')], {
+        cwd: pluginRepo.dir,
+        input: JSON.stringify(payload),
+        encoding: 'utf8',
+        env: { ...process.env, AGY_PIPELINE_LOG_DIR: logDir },
+      });
+    } catch (e) {
+      code = e.status ?? 1;
+      stdout = e.stdout ?? '';
+    }
+    const files = readdirSync(logDir);
+    const pluginGot = readEvents(logDir, basename(pluginRepo.dir));
+    const targetGot = readEvents(logDir, basename(targetRepo.dir));
+    const nonGitGot = readEvents(logDir, '_不是git專案');
+    rmSync(logDir, { recursive: true, force: true });
+    return { code, stdout: stdout.trim(), files, pluginGot, targetGot, nonGitGot };
+  };
+
+  const baseCall = {
+    conversationId: 'c-no-ws',
+    toolCall: { id: 'tc1', name: 'edit_file', args: { Path: join(targetRepo.dir, 'a.js') } },
+  };
+
+  const noWsCases = [
+    ['缺 cwd 與 workspacePaths', baseCall],
+    ['cwd 空字串且 workspacePaths 空陣列（sidecar）', { ...baseCall, cwd: '', workspacePaths: [] }],
+    ['cwd 純空白且 workspacePaths 只有空字串／null', { ...baseCall, cwd: '   ', workspacePaths: ['', '   ', null] }],
+    ['cwd 為相對路徑 .', { ...baseCall, cwd: '.' }],
+    ['cwd 為不存在的絕對路徑', { ...baseCall, cwd: '/definitely/nonexistent/pm-hook-test-dir' }],
+  ];
+  for (const [label, payload] of noWsCases) {
+    const res = runFromPlugin(payload);
+    eq(`${label} → 回 {}、exit 0 且零寫入`, `${res.code}/${res.stdout}/${res.files.length}`, '0/{}/0');
+  }
+
+  const wsFallback = runFromPlugin({ ...baseCall, cwd: '', workspacePaths: ['', targetRepo.dir] });
+  eq('cwd 空字串搭配 ["", targetRepo] → 寫入 targetRepo 且 cwd 為 targetRepo',
+    `${wsFallback.code}/${wsFallback.stdout}/${wsFallback.pluginGot.events.length}/${wsFallback.targetGot.events.length}/${wsFallback.targetGot.events[0]?.cwd}`,
+    `0/{}/0/1/${targetRepo.dir}`);
+
+  const skipBadLead = runFromPlugin({ ...baseCall, cwd: '.', workspacePaths: ['/no/such/pm-old-dir', targetRepo.dir] });
+  eq('cwd "." 搭配 ["/不存在", targetRepo] → 不遮蔽後續有效路徑',
+    `${skipBadLead.code}/${skipBadLead.stdout}/${skipBadLead.pluginGot.events.length}/${skipBadLead.targetGot.events.length}/${skipBadLead.targetGot.events[0]?.cwd}`,
+    `0/{}/0/1/${targetRepo.dir}`);
+
+  const symRes = runFromPlugin({ ...baseCall, cwd: symLink });
+  eq('cwd 為指向目錄的 symlink → 正常寫入 targetRepo 且保留 symLink',
+    `${symRes.code}/${symRes.stdout}/${symRes.targetGot.events.length}/${symRes.targetGot.events[0]?.cwd}`,
+    `0/{}/1/${symLink}`);
+
+  const plainRes = runFromPlugin({ ...baseCall, cwd: plainDir });
+  eq('明確給現存非 git 絕對目錄 → 寫入 _不是git專案 且保留 plainDir',
+    `${plainRes.code}/${plainRes.stdout}/${plainRes.pluginGot.events.length}/${plainRes.nonGitGot.events.length}/${plainRes.nonGitGot.events[0]?.cwd}`,
+    `0/{}/0/1/${plainDir}`);
+
+  rmSync(symHost, { recursive: true, force: true });
+  rmSync(plainDir, { recursive: true, force: true });
+  targetRepo.cleanup();
+  pluginRepo.cleanup();
 }
 
 process.exit(summary());

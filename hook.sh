@@ -46,8 +46,19 @@ case "$TOOL" in
     ;;
 esac
 
-CWD=$(printf '%s' "$PAYLOAD" | jq -r 'if (.cwd | type)=="string" and .cwd != "" then .cwd elif (.workspacePaths[0] | type)=="string" and .workspacePaths[0] != "" then .workspacePaths[0] else empty end' 2>/dev/null)
-[ -n "$CWD" ] || CWD=$(pwd)
+# 依序從 .cwd 與 .workspacePaths[] 找出第一個現存的絕對目錄；找不到就安靜略過，絕不退回 $(pwd)（外掛安裝目錄，L52／R1／P6）。
+CWD=""
+CANDS=$(printf '%s' "$PAYLOAD" | jq -r '[.cwd, ((.workspacePaths // []) | if type=="array" then .[] else empty end)] | .[] | select(type=="string" and startswith("/") and (contains("\n") | not))' 2>/dev/null)
+if [ -n "$CANDS" ]; then
+  while IFS= read -r cand; do
+    case "$cand" in
+      /*) [ -d "$cand" ] && { CWD="$cand"; break; } ;;
+    esac
+  done <<EOF
+$CANDS
+EOF
+fi
+[ -n "$CWD" ] || done_ok
 
 # 專案身分：worktree 會解析到主 repo 的 .git，所以同一個專案的 worktree 共用同一個紀錄檔。
 COMMON=$(git -C "$CWD" rev-parse --git-common-dir 2>/dev/null)
@@ -106,7 +117,7 @@ else . end | cut(200)) else null end) as $cmd |
   ts:            (now | todateiso8601),
   hook:          (.hookEventName // "PostToolUse"),
   session:       (.conversationId // null),
-  cwd:           ((if (.cwd | type)=="string" and .cwd != "" then .cwd elif (.workspacePaths[0] | type)=="string" and .workspacePaths[0] != "" then .workspacePaths[0] else $cwd end) | cut(300)),
+  cwd:           ($cwd | cut(300)),
   head:          (if $head != "" then $head else null end),
   tool:          $tool,
   use_id:        (.toolCall.id // null),

@@ -1206,3 +1206,9 @@ git 拒絕回答捷徑底下的路徑（結束碼 128），測試把「問不到
 舊接法認「是不是我們的接點」看指令裡有沒有 `pipeline-monitor` 這幾個字，GitHub 上資料夾就叫專案的名字，這台的暫存區路徑剛好也含這幾個字——只有我取的 `repo` 沒有。
 **下次什麼情況會再犯**：寫任何「模擬別台機器」的東西，資料夾放哪、叫什麼名字都要跟那台一樣，不只是環境變數。
 先猜原因再改，改了沒用就是猜錯：照 L24 第三次那句，先拿同一份存檔在不同環境比，再動手。
+
+## L52　從別的平台沿用 `CWD=$(pwd)` 退路：無工作區對話會把外掛自己的資料夾當成專案
+
+**發生了什麼**：2026-11-30 每週排程復盤 `weekly-retrospect`（沒有綁定資料夾的 sidecar）首次自動執行，payload 沒帶 `cwd` 也沒帶 `workspacePaths`；從原版 Claude Code 沿用的 `hook.sh` 與 `remind.sh` 執行 `[ -n "$CWD" ] || CWD=$(pwd)`，而 Antigravity 透過 `sh ./hook.sh` 啟動外掛 hook 時的工作目錄正是外掛自己指向的資料夾（`pipeline-monitor for antigravty` 主目錄），導致這段唯讀復盤的 19 筆紀錄全被寫進 `pipeline-monitor_for_antigravty.jsonl`，連帶把主目錄未蓋章的 28 次存檔與缺少 C／D 的假警告套到這段復盤對話頭上。
+**下次什麼情況會再犯**：移植別的平台（例如 Claude Code）的 hook 腳本時留下 `$(pwd)`／`process.cwd()` 退路，或測試只測「有給有效路徑」與「`cwd: ""` 配有效 `workspacePaths`」，沒有在**另一個未設分級的 git 專案目錄下**實測「所有工作區欄位都空或為相對路徑 `.`」。
+**怎麼避免**：外掛 hook 拿不到合法現存絕對目錄（`/` 開頭且 `[ -d ]`）就直接安靜放行，絕不退回 `$(pwd)`；並由 `scripts/sensor.test.mjs` 與 `scripts/tier.test.mjs`（標 `P8`）直接把子行程 `cwd` 設在模擬外掛的 git repo 裡釘死無工作區、相對路徑與無效領先項案例。

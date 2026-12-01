@@ -22,8 +22,19 @@ if [ -n "$TP" ] && [ -f "$TP" ]; then
   esac
 fi
 
-CWD=$(printf '%s' "$PAYLOAD" | jq -r 'if (.cwd | type)=="string" and .cwd != "" then .cwd elif (.workspacePaths[0] | type)=="string" and .workspacePaths[0] != "" then .workspacePaths[0] else empty end' 2>/dev/null)
-[ -n "$CWD" ] || CWD=$(pwd)
+# 依序從 .cwd 與 .workspacePaths[] 找出第一個現存的絕對目錄；找不到就安靜放行，絕不退回 $(pwd)（外掛安裝目錄，L52／R1／P6）。
+CWD=""
+CANDS=$(printf '%s' "$PAYLOAD" | jq -r '[.cwd, ((.workspacePaths // []) | if type=="array" then .[] else empty end)] | .[] | select(type=="string" and startswith("/") and (contains("\n") | not))' 2>/dev/null)
+if [ -n "$CANDS" ]; then
+  while IFS= read -r cand; do
+    case "$cand" in
+      /*) [ -d "$cand" ] && { CWD="$cand"; break; } ;;
+    esac
+  done <<EOF
+$CANDS
+EOF
+fi
+[ -n "$CWD" ] || done_ok
 TOP=$(git -C "$CWD" rev-parse --show-toplevel 2>/dev/null) || done_ok
 COMMON=$(git -C "$CWD" rev-parse --git-common-dir 2>/dev/null)
 case "$COMMON" in /*) MAIN=$(dirname "$COMMON") ;; *) MAIN="$TOP" ;; esac

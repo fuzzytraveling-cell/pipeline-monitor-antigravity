@@ -3,7 +3,7 @@
  * 以及 remind.sh（Antigravity SessionStart injectSteps 契約）。
  */
 import { section, check, eq, summary, makeRepo } from './_harness.mjs';
-import { writeFileSync, mkdirSync, mkdtempSync, rmSync, readFileSync, utimesSync, existsSync } from 'node:fs';
+import { writeFileSync, mkdirSync, mkdtempSync, rmSync, readFileSync, utimesSync, existsSync, symlinkSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
@@ -252,6 +252,52 @@ section('remind.sh：Antigravity SessionStart 契約——沒設定時回傳 inj
   rmSync(plain, { recursive: true, force: true });
   rmSync(home, { recursive: true, force: true });
   r.cleanup();
+}
+
+section('remind.sh：無工作區對話從未設分級的外掛目錄啟動時回 {}，無效領先項不遮蔽後續有效 workspacePaths', 'P8');
+{
+  const pluginRepo = makeRepo({ files: { 'plugin.json': '{"name":"agy-pipeline"}\n' } }); // 刻意不設 tiers
+  const targetRepo = makeRepo({ files: { 'a.js': '1\n' } }); // 亦不設 tiers
+  const symHost = mkdtempSync(join(tmpdir(), 'pm-sym-rem-'));
+  const symLink = join(symHost, 'repo-link');
+  symlinkSync(targetRepo.dir, symLink);
+  const home = mkdtempSync(join(tmpdir(), 'pm-rem-nopwd-'));
+
+  const remindFromPlugin = (payload) => {
+    try {
+      return execFileSync('sh', [join(ROOT, 'remind.sh')], {
+        cwd: pluginRepo.dir,
+        input: JSON.stringify(payload),
+        encoding: 'utf8',
+        env: { ...process.env, AGY_PIPELINE_HOME: home },
+      }).trim();
+    } catch (e) {
+      return `EXIT ${e.status}`;
+    }
+  };
+
+  eq('缺 cwd 與 workspacePaths → 回 {}', remindFromPlugin({ conversationId: 'c1' }), '{}');
+  eq('cwd 空字串＋workspacePaths 空陣列 → 回 {}', remindFromPlugin({ conversationId: 'c1', cwd: '', workspacePaths: [] }), '{}');
+  eq('cwd 純空白＋workspacePaths 無效 → 回 {}', remindFromPlugin({ conversationId: 'c1', cwd: '   ', workspacePaths: ['', '   ', null] }), '{}');
+  eq('cwd 為相對路徑 . → 回 {}', remindFromPlugin({ conversationId: 'c1', cwd: '.' }), '{}');
+  eq('cwd 為不存在的絕對路徑 → 回 {}', remindFromPlugin({ conversationId: 'c1', cwd: '/definitely/nonexistent/pm-remind-test-dir' }), '{}');
+
+  const leadBad = JSON.parse(remindFromPlugin({
+    conversationId: 'c1',
+    cwd: '.',
+    workspacePaths: ['/no/such/pm-old-dir', targetRepo.dir],
+  }));
+  const leadMsg = leadBad?.injectSteps?.[0]?.systemMessage?.systemMessage ?? '';
+  check('cwd "." 搭配 ["/不存在", targetRepo] → 照提且含「幫我設定分級」', leadMsg.includes('幫我設定分級'), JSON.stringify(leadBad));
+
+  const symParsed = JSON.parse(remindFromPlugin({ conversationId: 'c1', cwd: symLink }));
+  const symMsg = symParsed?.injectSteps?.[0]?.systemMessage?.systemMessage ?? '';
+  check('cwd 為指向目錄的 symlink → 照提且含「幫我設定分級」', symMsg.includes('幫我設定分級'), JSON.stringify(symParsed));
+
+  rmSync(home, { recursive: true, force: true });
+  rmSync(symHost, { recursive: true, force: true });
+  targetRepo.cleanup();
+  pluginRepo.cleanup();
 }
 
 process.exit(summary());
