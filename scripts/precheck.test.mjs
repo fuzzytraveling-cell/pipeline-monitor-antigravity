@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 import process from 'node:process';
 import { section, check, eq, summary, makeRepo } from './_harness.mjs';
 import { predictedTierOf, predictsDanger, parseChecklist, combineChecklists } from '../lib/checklist.mjs';
-import { precheckOf, prechecksIn, roundView, sessionView, runsPerStage, reportsIn } from '../lib/rounds.mjs';
+import { precheckOf, prechecksIn, roundView, sessionView, runsPerStage, reportsIn, roundCmdTargets } from '../lib/rounds.mjs';
 import { precheckLine, precheckItems } from '../lib/stageLines.mjs';
 import { collectAll, screenStages } from '../lib/collect.mjs';
 import { todoBoard } from '../lib/todo.mjs';
@@ -758,6 +758,70 @@ section('AC-5: 雙語模式（--lang en）零中文殘留、不含紅線禁詞�
       }
       eq('precheckItems 拆出行數正確', precheckItems({ note: 'Found 1\n- item 1\n- item 2' }).length, 2);
     });
+  } finally {
+    s.cleanup();
+  }
+}
+
+section('honest-running-state AC-3：roundCmdTargets 成對正反例（避開 grep／echo 字面，P4）', 'P4');
+{
+  check('必抓：直接呼叫 agy-pipeline --round precheck', roundCmdTargets('agy-pipeline --round precheck').join(',') === 'precheck');
+  check('必抓：shell if/then 包住的 --round precheck 與複合指令 --round D',
+    roundCmdTargets('if command -v agy-pipeline >/dev/null; then agy-pipeline --round precheck; fi').join(',') === 'precheck'
+    && roundCmdTargets('agy-pipeline --round C && node ~/.gemini/config/plugins/agy-pipeline/status.mjs --round D').join(',') === 'C,D');
+  check('必放：grep / echo 裡的字面字串與 --report 說明裡的字樣不算 --round 呼叫',
+    roundCmdTargets('grep -n "agy-pipeline --round precheck" lib/rounds.mjs').length === 0
+    && roundCmdTargets("echo 'agy-pipeline --round D'").length === 0
+    && roundCmdTargets('agy-pipeline --report D ok "補跑 --round D 後沒問題"').length === 0);
+}
+
+section('honest-running-state AC-3：沒重讀 spec-precheck/SKILL.md 直跑 --round precheck 認得出預審與放行，預讀後改檔才跑不誤報過期', 'P6');
+{
+  const s = setupProject();
+  try {
+    const ev = (o) => JSON.stringify({ session: 's1', cwd: s.root, ...o });
+    // 1. 沒讀 spec-precheck/SKILL.md，直接跑 --round precheck → 立即 no-report；記完 --precheck 後 gate.mjs 放行
+    writeFileSync(s.log, [
+      ev({ ts: T(-20 * MIN), hook: 'UserPrompt', prompt: '寫一份規格' }),
+      ev({ ts: T(-19 * MIN), hook: 'PostToolUse', tool: 'read_file', file: join(s.home, '.gemini/config/plugins', PLUGIN, 'skills/spec/SKILL.md'), skill: `${PLUGIN}:spec` }),
+      ev({ ts: T(-18 * MIN), hook: 'PostToolUse', tool: 'write_file', file: join(s.root, 'docs/規劃中/feat.md') }),
+      ev({ ts: T(-17 * MIN), event: 'stage_report', stage: 'A', verdict: 'ok', note: 'docs/規劃中/feat.md', source: 'ai', by_session: 's1' }),
+      ev({ ts: T(-16 * MIN), hook: 'PostToolUse', tool: 'run_command', cmd: 'agy-pipeline --round precheck' }),
+    ].join('\n') + '\n');
+    const c1 = collectAll({ monitorDir: s.monitorDir, home: s.home, skillHome: s.home });
+    const a1 = c1.projects[0].sessions[0].stages.find((x) => x.id === 'A');
+    eq('直跑 --round precheck（未讀 SKILL.md）→ precheck.state 為 no-report', a1?.precheck?.state, 'no-report');
+    const gWait = decide({ payload: { cwd: s.root, conversationId: 's1', terminationReason: 'NO_TOOL_CALL' }, monitorDir: s.monitorDir, skillHome: s.home });
+    check('記結論前 gate 擋 A:precheck:report', gWait?.missing?.includes('A:precheck:report'), JSON.stringify(gWait));
+
+    const rPreOk = runCli(s.root, s.monitorDir, s.home, ['--precheck', 'ok', '沒對到已知死法'], { envExtra: { ANTIGRAVITY_CONVERSATION_ID: 's1' } });
+    eq('記 --precheck ok 成功', rPreOk.code, 0);
+    const gDone = decide({ payload: { cwd: s.root, conversationId: 's1', terminationReason: 'NO_TOOL_CALL' }, monitorDir: s.monitorDir, skillHome: s.home });
+    eq('記完 --precheck ok 後 gate 放行（不再誤擋 A:precheck）', gDone, null);
+
+    // 2. 預讀 spec-precheck/SKILL.md → 改規格 → --round precheck → --precheck ok 不誤報 stale；之後再改規格才 stale
+    const tSpecEdit = Date.now() - 10 * MIN * 1000;
+    utimesSync(join(s.root, 'docs/規劃中/feat.md'), new Date(tSpecEdit), new Date(tSpecEdit));
+    writeFileSync(s.log, [
+      ev({ ts: T(-20 * MIN), hook: 'UserPrompt', prompt: '寫一份規格' }),
+      ev({ ts: T(-19 * MIN), hook: 'PostToolUse', tool: 'read_file', file: join(s.home, '.gemini/config/plugins', PLUGIN, 'skills/spec/SKILL.md'), skill: `${PLUGIN}:spec` }),
+      ev({ ts: T(-18 * MIN), hook: 'PostToolUse', tool: 'read_file', file: join(s.home, '.gemini/config/plugins', PLUGIN, 'skills/spec-precheck/SKILL.md'), skill: `${PLUGIN}:spec-precheck` }),
+      ev({ ts: T(-17 * MIN), hook: 'PostToolUse', tool: 'write_file', file: join(s.root, 'docs/規劃中/feat.md') }),
+      ev({ ts: T(-10 * MIN), hook: 'PostToolUse', tool: 'edit_file', file: join(s.root, 'docs/規劃中/feat.md') }),
+      ev({ ts: T(-8 * MIN), event: 'stage_report', stage: 'A', verdict: 'ok', note: 'docs/規劃中/feat.md', source: 'ai', by_session: 's1' }),
+      ev({ ts: T(-7 * MIN), hook: 'PostToolUse', tool: 'run_command', cmd: 'agy-pipeline --round precheck' }),
+      ev({ ts: T(-5 * MIN), event: 'spec_precheck', verdict: 'ok', note: '沒對到已知死法', by_session: 's1', source: 'ai' }),
+    ].join('\n') + '\n');
+    const c2 = collectAll({ monitorDir: s.monitorDir, home: s.home, skillHome: s.home });
+    const a2 = c2.projects[0].sessions[0].stages.find((x) => x.id === 'A');
+    eq('預讀 SKILL.md → 改規格 → --round precheck → --precheck ok：stale 為 false', a2?.precheck?.stale, false);
+
+    // 再在 --round precheck 之後改規格 → 照常標 stale: true
+    const tAfter = Date.now() - 1 * MIN * 1000;
+    utimesSync(join(s.root, 'docs/規劃中/feat.md'), new Date(tAfter), new Date(tAfter));
+    const c3 = collectAll({ monitorDir: s.monitorDir, home: s.home, skillHome: s.home });
+    const a3 = c3.projects[0].sessions[0].stages.find((x) => x.id === 'A');
+    eq('--round precheck 之後又改規格 → 照常標 stale: true', a3?.precheck?.stale, true);
   } finally {
     s.cleanup();
   }

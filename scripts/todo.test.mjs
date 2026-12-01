@@ -19,6 +19,7 @@ import { clProg } from '../lib/stageLines.mjs';
 import { withLang } from '../lib/lang.mjs';
 import { createApp } from '../server.mjs';
 import { section, check, eq, summary, makeRepo } from './_harness.mjs';
+import { CJK } from './_zhscan.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const AGO = () => '3 分鐘前';
@@ -623,6 +624,82 @@ section('D1 回歸（P8）：真實 collectAll() 下 --todo 對已結案刪檔�
   } finally {
     rmSync(monDir, { recursive: true, force: true });
   }
+}
+
+section('honest-running-state AC-2：precheck 尚未完成／AI 執行中不進等你決定；已進 B 或 --spec 不誤要求自動預審，--spec 手動預審 found 照列', 'P10');
+{
+  const clT2 = { parsed: true, total: 1, checked: 0, unmarked: 1, pending: 0, predictedTier: 'T2' };
+  const tierT2 = { state: 'ok', levels: { danger: { id: 'T2' } }, lines: { reqs: [] }, staleNotes: [] };
+  const baseA = (extra = {}) => ({
+    id: 'A', name: '寫規格', skill: 'spec', state: 'done', doneBy: 'ai', doneAt: '2026-11-01T01:00:00Z',
+    checklist: clT2, precheck: { state: 'none' }, ...extra,
+  });
+
+  // T2 規格剛寫好、預審還是 none → 列藍點「規格預審尚未完成」、不進 ask/hold
+  const rMissing = oneRow(sess({
+    tier: tierT2, activity: { state: 'idle', pendingSubagents: 0 },
+    lastSaidAt: '2026-11-01T00:50:00Z',
+    stages: [baseA(), { id: 'B', name: '寫程式', type: 'main-conversation', state: 'main' }],
+  }));
+  check('T2 預審仍 none → 列 todo 預審尚未完成、無 hold、call === null',
+    rMissing.items.some((i) => i.kind === 'todo' && i.precheckPending && i.text.includes('規格預審尚未完成'))
+    && !rMissing.items.some((i) => i.hold) && rMissing.call === null, JSON.stringify(rMissing));
+
+  // 已進 B（b.ranAt 非空）或 --spec 連結（spec.link 非空）→ 不要求自動預審
+  const rLinked = oneRow(sess({
+    tier: tierT2, activity: { state: 'idle', pendingSubagents: 0 },
+    stages: [
+      { ...baseA({ state: 'passed', doneAt: null, doneBy: null, link: { name: 'other', how: 'only' } }) },
+      { id: 'B', name: '寫程式', type: 'main-conversation', state: 'main' },
+    ],
+  }));
+  check('--spec 連結 T2 規格 → 不誤列 precheckPending（預審 #4）',
+    !rLinked.items.some((i) => i.precheckPending), JSON.stringify(rLinked.items));
+
+  // --spec 連結後手動跑預審找到問題（非忙碌時）仍列 ask/hold；忙碌時轉 todo（預審 #2）
+  const rLinkedFoundIdle = oneRow(sess({
+    tier: tierT2, activity: { state: 'idle', pendingSubagents: 0 },
+    stages: [
+      { ...baseA({ state: 'passed', doneAt: null, doneBy: null, link: { name: 'other', how: 'only' }, precheck: { state: 'found', head: '找到 1 條', note: '找到 1 條' } }) },
+      { id: 'B', name: '寫程式', type: 'main-conversation', state: 'main' },
+    ],
+  }));
+  check('--spec 手動預審 found（idle）→ 照常列 ask/hold',
+    rLinkedFoundIdle.items.some((i) => i.kind === 'ask' && i.hold && i.text.includes('規格預審找到問題')), JSON.stringify(rLinkedFoundIdle.items));
+
+  const rFoundBusy = oneRow(sess({
+    tier: tierT2, activity: { state: 'running', pendingSubagents: 0 },
+    lastSaidAt: '2026-11-01T00:50:00Z',
+    stages: [
+      baseA({ precheck: { state: 'found', head: '找到 1 條', note: '找到 1 條' } }),
+      { id: 'B', name: '寫程式', type: 'main-conversation', state: 'main' },
+    ],
+  }));
+  check('預審 found 但 AI 還在跑（running）→ 轉 todo、不亮 ask/hold（預審 #2）',
+    !rFoundBusy.items.some((i) => i.hold) && rFoundBusy.items.some((i) => i.kind === 'todo' && i.busy), JSON.stringify(rFoundBusy.items));
+
+  // 預審 ok 但對話還在 running / waiting-subagent → 抑制 waitingNod
+  const rOkBusy = oneRow(sess({
+    tier: tierT2, activity: { state: 'waiting-subagent', pendingSubagents: 1 },
+    lastSaidAt: '2026-11-01T00:50:00Z',
+    stages: [
+      baseA({ precheck: { state: 'ok', reportedAt: '2026-11-01T01:01:00Z' } }),
+      { id: 'B', name: '寫程式', type: 'main-conversation', state: 'main' },
+    ],
+  }));
+  check('預審 ok 但仍在 waiting-subagent → 抑制等你點頭、列 todo',
+    !rOkBusy.items.some((i) => i.hold) && rOkBusy.items.some((i) => i.kind === 'todo' && i.text.includes('等待子 agent 回報')), JSON.stringify(rOkBusy.items));
+
+  withLang('en', () => {
+    const enRow = oneRow(sess({
+      title: 'Do something',
+      tier: tierT2, activity: { state: 'running', pendingSubagents: 0 },
+      lastSaidAt: '2026-11-01T00:50:00Z',
+      stages: [baseA({ name: 'Write a spec' }), { id: 'B', name: 'Build', type: 'main-conversation', state: 'main' }],
+    }));
+    const txt = enRow.items.map((i) => i.text).join('\n');
+    check('英文白板進行中文案零中文且不含禁詞', !CJK.test(txt) && !/\b(?:passed|all clear|no problems|safe|verified)\b/i.test(txt), txt);
+  });
 }
 
 process.exit(summary());

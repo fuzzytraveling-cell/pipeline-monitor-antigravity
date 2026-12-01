@@ -20,6 +20,7 @@ import { collectAll } from '../lib/collect.mjs';
 import { safeName } from '../lib/events.mjs';
 import { withLang } from '../lib/lang.mjs';
 import { deriveTaskBoard, entryModeOf, formatTasksLines, isSuppressedNoMain, normSpecSlug, readTasksConfig } from '../lib/tasks.mjs';
+import { todoBoard } from '../lib/todo.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const PLUGIN = JSON.parse(readFileSync(join(ROOT, 'plugin.json'), 'utf8')).name;
@@ -325,6 +326,115 @@ section('D1 回歸（P2/P5/P8）：isSuppressedNoMain 僅抑制已結案刪檔�
       sessions: closed,
     }), false);
   }
+}
+
+section('honest-running-state AC-2：四個瞬間（寫規格中／預審未完／執行中／等子 agent → in-progress；停下後才進 spec-waiting；問不到照階段推導）與雙語', 'P10');
+{
+  const r = makeRepo({ files: { 'README.md': 'hi\n' } });
+  const root = git(r.dir, 'rev-parse', '--show-toplevel');
+  writeFile(root, '.agents/pipeline-tasks.json', JSON.stringify({
+    tasks: [
+      { id: 'T1', title: '開發中任務', spec: 'run-spec' },
+      { id: 'T2', title: '未建規格剛開工', prompt: '請檢查這個專案的設定' },
+    ],
+  }));
+  writeFile(root, 'docs/規劃中/run-spec.md', '# 功能：測試\n\n分級：預測至少 T2\n\n## 驗收條件\n**AC-1　第一條**\n');
+  const card = {
+    path: root, gone: false, notGit: false, dirty: 0,
+    ladder: { onMain: true, steps: [{ id: 'commit', state: 'done', text: '都存好了' }, { id: 'merge', state: 'none', text: '' }, { id: 'push', state: 'none', text: '' }] },
+    checkpoint: { commit: 'abc' }, checkpointRelation: { state: 'ok', commitsAfter: 0 },
+    health: { files: 0, list: [] }, base: { kind: 'checkpoint' },
+  };
+  const tierT2 = { state: 'ok', levels: { danger: { id: 'T2' } }, lines: { reqs: [] }, staleNotes: [] };
+  const clT2 = { parsed: true, total: 1, checked: 0, unmarked: 1, pending: 0, predictedTier: 'T2', file: join(root, 'docs/規劃中/run-spec.md') };
+
+  const deriveWith = (sess) => {
+    const p = { name: 'p', displayName: 'p', mainRoot: root, cards: [card], sessions: [sess], suggestions: [], incomingSuggestions: [] };
+    const b = todoBoard({ projects: [p] });
+    return { board: b, tb: deriveTaskBoard({ project: p, desk: b.desk, events: [] }) };
+  };
+
+  // 瞬間 A1：正在寫規格（specOpen）→ in-progress（不進 spec-waiting）
+  const sSpecOpen = {
+    id: 's1', title: '寫規格中', cwd: root, lastTs: '2026-12-01T01:00:00Z', lastSaidAt: '2026-12-01T00:59:00Z',
+    closedAt: null, movedOn: null, card, tier: tierT2, activity: { state: 'running', pendingSubagents: 0 },
+    stages: [
+      { id: 'A', name: '寫規格', skill: 'spec', state: 'current', ranAt: '2026-12-01T00:59:30Z', doneAt: null, doneBy: null, checklist: clT2 },
+      { id: 'B', name: '寫程式', type: 'main-conversation', state: 'main' },
+    ],
+  };
+  const resA1 = deriveWith(sSpecOpen);
+  eq('瞬間 A（寫規格中）→ in-progress', resA1.tb.tasks[0].column, 'in-progress');
+
+  // 瞬間 A2：剛記完 --report A ok 與 --precheck found，但還在等待子 agent → in-progress 且不亮 hold 紅點
+  const sWaitSub = {
+    ...sSpecOpen,
+    activity: { state: 'waiting-subagent', pendingSubagents: 1 },
+    stages: [
+      { id: 'A', name: '寫規格', skill: 'spec', state: 'done', ranAt: '2026-12-01T00:59:30Z', doneBy: 'ai', doneAt: '2026-12-01T01:00:00Z', checklist: clT2, precheck: { state: 'found', head: '找到 1 條', note: '找到 1 條' } },
+      { id: 'B', name: '寫程式', type: 'main-conversation', state: 'main' },
+    ],
+  };
+  const resA2 = deriveWith(sWaitSub);
+  eq('瞬間 A（waiting-subagent 且 precheck found）→ in-progress', resA2.tb.tasks[0].column, 'in-progress');
+  check('瞬間 A（waiting-subagent）理由明寫等待子 agent', resA2.tb.tasks[0].reason.includes('等待子 agent 回報'), resA2.tb.tasks[0].reason);
+  check('瞬間 A（waiting-subagent）白板不亮 hold 紅點', !resA2.board.desk.s1.items.some((i) => i.hold), JSON.stringify(resA2.board.desk.s1.items));
+
+  // 瞬間 A3：剛開工還沒讀 /spec、專案設為不分級（off）且無改動，活動為 running → 不被 wrapHit 吸進 wrap-up，進 in-progress（預審 #3）
+  const sEarlyOff = {
+    id: 's2', title: '剛開始檢查', cwd: root, lastTs: '2026-12-01T01:00:00Z', lastSaidAt: '2026-12-01T00:59:00Z',
+    closedAt: null, movedOn: null, card, tier: { state: 'off', lines: { reqs: [] }, staleNotes: [] },
+    activity: { state: 'running', pendingSubagents: 0 },
+    stages: [{ id: 'A', name: '寫規格', skill: 'spec', state: 'none' }, { id: 'B', name: '寫程式', type: 'main-conversation', state: 'main' }],
+  };
+  const pEarly = { name: 'p', displayName: 'p', mainRoot: root, cards: [card], sessions: [sEarlyOff], suggestions: [], incomingSuggestions: [] };
+  const bEarly = todoBoard({ projects: [pEarly] });
+  const tbEarly = deriveTaskBoard({
+    project: pEarly, desk: bEarly.desk,
+    events: [{ ts: '2026-12-01T00:59:00Z', hook: 'UserPrompt', session: 's2', cwd: root, prompt: '請檢查這個專案的設定' }],
+  });
+  eq('瞬間 A（未讀 /spec 且 off 無改動，activity running）→ in-progress（絕不進 wrap-up）', tbEarly.tasks[1].column, 'in-progress');
+  eq('瞬間 A（running）clear 為 null', bEarly.desk.s2.clear, null);
+
+  // 瞬間 B：--report A ok 已記但 T2 預審仍 none 或 no-report（即使 activity idle）→ in-progress
+  const sPreNone = {
+    ...sSpecOpen,
+    activity: { state: 'idle', pendingSubagents: 0 },
+    stages: [
+      { id: 'A', name: '寫規格', skill: 'spec', state: 'done', ranAt: '2026-12-01T00:59:30Z', doneBy: 'ai', doneAt: '2026-12-01T01:00:00Z', checklist: clT2, precheck: { state: 'none' } },
+      { id: 'B', name: '寫程式', type: 'main-conversation', state: 'main' },
+    ],
+  };
+  const resB1 = deriveWith(sPreNone);
+  eq('瞬間 B（T2 規格剛寫好但預審仍 none）→ in-progress', resB1.tb.tasks[0].column, 'in-progress');
+  check('瞬間 B 理由明寫預審尚未完成且不含「或預審中」', resB1.tb.tasks[0].reason.includes('規格預審尚未完成') && !resB1.tb.tasks[0].reason.includes('或預審中'), resB1.tb.tasks[0].reason);
+
+  // 瞬間 C：T2 預審已記 ok 且 activity idle → 這時才進 spec-waiting
+  const sIdleReady = {
+    ...sSpecOpen,
+    activity: { state: 'idle', pendingSubagents: 0 },
+    stages: [
+      { id: 'A', name: '寫規格', skill: 'spec', state: 'done', ranAt: '2026-12-01T00:59:30Z', doneBy: 'ai', doneAt: '2026-12-01T01:00:00Z', checklist: clT2, precheck: { state: 'ok', reportedAt: '2026-12-01T01:02:00Z' } },
+      { id: 'B', name: '寫程式', type: 'main-conversation', state: 'main' },
+    ],
+  };
+  const resC = deriveWith(sIdleReady);
+  eq('瞬間 C（預審完成且 idle）→ spec-waiting', resC.tb.tasks[0].column, 'spec-waiting');
+  eq('瞬間 C 統一文案（無「或預審中」）', resC.tb.tasks[0].reason, '規格寫好了，等你點頭開工');
+
+  // 瞬間 D：轉錄檔問不到（unknown）但預審已完 → 誠實照階段判 spec-waiting，不瞎猜執行中
+  const resD = deriveWith({ ...sIdleReady, activity: { state: 'unknown', pendingSubagents: 0 } });
+  eq('瞬間 D（activity unknown 且預審已完）→ spec-waiting（不編造執行中）', resD.tb.tasks[0].column, 'spec-waiting');
+
+  // 英文版（--lang en）零中文殘留且不含紅線禁詞
+  withLang('en', () => {
+    const en1 = deriveWith(sWaitSub).tb.tasks[0].reason;
+    const en2 = deriveWith(sPreNone).tb.tasks[0].reason;
+    const en3 = deriveWith(sIdleReady).tb.tasks[0].reason;
+    check('英文理由零中文且不含禁詞', ![en1, en2, en3].some((x) => CJK.test(x) || /\b(?:passed|all clear|no problems|safe|verified)\b/i.test(x)), JSON.stringify({ en1, en2, en3 }));
+  });
+
+  r.cleanup();
 }
 
 process.exit(summary());

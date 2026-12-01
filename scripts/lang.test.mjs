@@ -593,7 +593,7 @@ section('五關那一句(lib/stageLines.mjs):每一種狀態英文都沒有中�
       ['要再跑(沒有判斷)', ST({ state: 'stale', ranAt: t })],
       ['你說不用再跑', ST({ state: 'held', ranAt: t, rerun: { state: 'skipped', decision: { said: { text: SAID, ts: t } }, concluded: true, stage: { id: 'D', verb: 'run' } } })],
       ['開過瀏覽器', { id: 'E', name: 'Acceptance', type: 'browser', state: 'seen', ranAt: t, count: 12, hosts: ['localhost:3000'] }, { clearHint: ': pipeline-status --clear E' }],
-      ['等你點頭開工', ST({ id: 'A', name: 'Spec', skill: 'spec', state: 'current', ranAt: t, calledAs: 'spec' }), { first: true }],
+      ['規格撰寫中', ST({ id: 'A', name: 'Spec', skill: 'spec', state: 'current', ranAt: t, calledAs: 'spec' }), { first: true }],
       ['Claude 還沒記結論', ST({ state: 'current', ranAt: t })],
       ['Claude 說找到問題', ST({ state: 'current', ranAt: t, report: { verdict: 'found', note: 'found 2 issues\n- a\n- b' } })],
       ['還沒有人說驗收過了', { id: 'E', name: 'Acceptance', type: 'browser', state: 'current', ranAt: t, count: 3 }],

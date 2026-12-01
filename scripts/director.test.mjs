@@ -383,22 +383,22 @@ section('主任動手收尾 AC-9:這一輪該做的都有結論、只剩收尾 �
   check('英文:亮燈那一句沒有中文,講 site director', /^Now's a good time to call the site director: only wrap-up is left/.test(en) && !CJK.test(en), en);
 }
 
-section('主任條列與工地帽 AC-5:寫規格這一關還沒走完、這一輪什麼都還沒做 → F 不亮;白板對 A 講的跟 A 那一格同一句(2026-11-03 實況:規格寫到一半 F 亮「只剩收尾」)', 'P10');
+section('主任條列與工地帽 AC-5:寫規格這一關還沒走完、這一輪什麼都還沒做 → F 不亮;規格寫到一半列為進行中、不亮等你決定(2026-11-03 實況，2026-12-01 對齊誠實進行態)', 'P10');
 {
   // 長得跟 2026-11-03 那一次一樣:A 叫了、還沒記結論,一個檔都還沒改(分級說沒有改動),資料夾還沒蓋過章
-  const aLine = '5 分鐘前Claude 叫了 /pipeline-monitor:spec,等你點頭開工';
+  const aLine = '5 分鐘前Claude 叫了 /pipeline-monitor:spec,規格撰寫中，AI 還沒記結論';
   const writing = () => [{ id: 'A', name: '寫規格', skill: 'spec', state: 'current', ranAt: '2026-11-03T08:59:00Z', doneAt: null, doneBy: null, line: aLine },
     { id: 'B', name: '寫程式', type: 'main-conversation', state: 'main', closedBy: null, nodAt: null }];
   const fresh = (o = {}) => sess({ stages: writing(), tier: { state: 'no-change' }, card: card({ checkpoint: null, checkpointRelation: null }), lastSaidAt: '2026-11-03T08:58:00Z', ...o });
   const deskOf = (s) => board([proj([s])]).desk[s.id];
   const w = deskOf(fresh());
   eq('必抓:規格還在寫、只剩「還沒蓋過章」→ 不亮', w.call, null);
-  check('……白板列出 A 那一件,句子就是 A 那一格那一句,算等你決定、不算收尾', w.items[0]?.text === `等你決定（A 寫規格）：${aLine}` && w.items[0]?.hold === true && w.items.some((i) => i.text === '還沒蓋過章'), JSON.stringify(w.items));
-  check('……終端機的 --todo 也印這一句(跟網頁同一份)', boardText(board([proj([fresh()])])).some((l) => l.includes(`等你決定（A 寫規格）：${aLine}`)));
+  check('……白板列出 A 那一件,句子就是 A 那一格那一句,算進行中 todo、不進等你決定(無 hold)', w.items[0]?.kind === 'todo' && w.items[0]?.specBusy === true && !w.items[0]?.hold && w.items[0]?.text === `A 寫規格：${aLine}` && w.items.some((i) => i.text === '還沒蓋過章'), JSON.stringify(w.items));
+  check('……終端機的 --todo 也印這一句(跟網頁同一份)', boardText(board([proj([fresh()])])).some((l) => l.includes(`A 寫規格：${aLine}`)));
   const talk = deskOf(fresh({ lastSaidAt: '2026-11-03T09:01:00Z' }));
-  check('必抓:寫到一半你插話(你在 A 被叫之後說了話)→ A 那一件照樣在、照樣不亮', talk.call === null && talk.items.some((i) => i.hold), JSON.stringify(talk.items));
+  check('必抓:寫到一半你插話(你在 A 被叫之後說了話)→ A 那一件照樣在(todo + specBusy)、照樣不亮', talk.call === null && talk.items.some((i) => i.kind === 'todo' && i.specBusy === true), JSON.stringify(talk.items));
   const noLine = deskOf(fresh({ stages: writing().map((x) => (x.id === 'A' ? { ...x, line: undefined } : x)) }));
-  check('舊的資料沒帶那一句:照 lib/stageLines.mjs 同一個函式算,照樣講等你點頭開工', /等你決定（A 寫規格）：.*等你點頭開工/.test(noLine.items[0]?.text ?? ''), noLine.items[0]?.text);
+  check('舊的資料沒帶那一句:照 lib/stageLines.mjs 同一個函式算,講規格撰寫中，AI 還沒記結論', /A 寫規格：.*規格撰寫中，AI 還沒記結論/.test(noLine.items[0]?.text ?? ''), noLine.items[0]?.text);
   const found = deskOf(fresh({ stages: writing().map((x) => (x.id === 'A' ? { ...x, report: { verdict: 'found' }, line: '5 分鐘前Claude 叫了 /pipeline-monitor:spec,Claude 說找到問題——還沒處理完' } : x)) }));
   check('A 記了「找到問題」→ 那是 Claude 的事,算還差、不亮', found.call === null && found.items[0]?.kind === 'todo', JSON.stringify(found.items));
   const blank = [{ id: 'A', name: '寫規格', skill: 'spec', state: 'none' }, { id: 'B', name: '寫程式', type: 'main-conversation', state: 'main', closedBy: null, nodAt: null }];

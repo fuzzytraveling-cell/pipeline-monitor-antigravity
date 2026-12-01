@@ -728,4 +728,50 @@ section('第一輪:案件卡與對話清單的「走到哪」——D 在要不�
   eq('真的一關都沒跑:才是還沒有紀錄', rw([{ id: 'A', name: '寫規格', skill: 'spec', state: 'none' }]), '這一輪還沒有紀錄');
 }
 
+section('honest-running-state AC-3：預讀 chaos-check/SKILL.md 再改程式才跑 --round D 不誤判 ask；直跑 --round D 同步五關 D 格與分級；孤立 --round D 不生假 no-report', 'P6');
+{
+  // 1. 預讀 chaos-check/SKILL.md → 改檔 → --round D → --report D ok：D 不誤判 ask；孤立 --round D 不變假 no-report
+  const s1 = scene();
+  const h1 = s1.head();
+  s1.touch('src/a.js', -20 * MIN);
+  s1.write([
+    said(-30 * MIN, '修一下'),
+    callD(-25 * MIN, h1),
+    { ts: T(-20 * MIN), hook: 'PostToolUse', tool: 'edit_file', session: 's1', cwd: s1.root, file: join(s1.root, 'src/a.js'), head: h1 },
+    { ts: T(-10 * MIN), hook: 'PostToolUse', tool: 'run_command', session: 's1', cwd: s1.root, cmd: 'agy-pipeline --round D', head: h1 },
+    report(-9 * MIN, 'ok', '沒對到已知死法'),
+  ]);
+  const d1 = s1.dOf();
+  eq('預讀 SKILL.md → 改檔 → --round D → --report D ok：state 為 done（非 stale/ask）', d1?.state, 'done');
+  eq('……rerun.state 為 ok（不誤觸要不要再跑）', d1?.rerun?.state, 'ok');
+  eq('……gate 放行（不誤擋 D:ask）', s1.gate(), null);
+
+  // 若在 --round D 之後又改檔 → 照常進 ask，且孤立 --round D（準備問人）不變成假 no-report
+  s1.touch('src/a.js', -5 * MIN);
+  s1.append([
+    { ts: T(-5 * MIN), hook: 'PostToolUse', tool: 'edit_file', session: 's1', cwd: s1.root, file: join(s1.root, 'src/a.js'), head: h1 },
+    { ts: T(-4 * MIN), hook: 'PostToolUse', tool: 'run_command', session: 's1', cwd: s1.root, cmd: 'agy-pipeline --round D', head: h1 },
+  ]);
+  const d2 = s1.dOf();
+  eq('--round D 之後又改檔 + 孤立 --round D → rerun.state 仍為 ask（不變假 no-report）', d2?.rerun?.state, 'ask');
+  check('……gate 照常擋 D:ask', (s1.gate()?.missing ?? []).includes('D:ask'), JSON.stringify(s1.gate()));
+  s1.cleanup();
+
+  // 2. 未讀 chaos-check/SKILL.md、只跑 --round D → --report D ok：同步五關 D 格與分級卡
+  const s2 = scene();
+  const h2 = s2.head();
+  s2.touch('src/a.js', -15 * MIN);
+  s2.write([
+    said(-20 * MIN, '修一下'),
+    { ts: T(-15 * MIN), hook: 'PostToolUse', tool: 'edit_file', cwd: s2.root, file: join(s2.root, 'src/a.js'), head: h2 },
+    { ts: T(-10 * MIN), hook: 'PostToolUse', tool: 'run_command', cwd: s2.root, cmd: 'agy-pipeline --round D', head: h2 },
+    report(-9 * MIN, 'ok', '沒對到已知死法'),
+  ]);
+  const dOnlyCmd = s2.dOf();
+  eq('直跑 --round D ＋ --report D（未讀 SKILL.md）→ 五關 D 格為 done（非 none）', dOnlyCmd?.state, 'done');
+  check('……五關 D 格帶 ranAt 與 doneAt', Boolean(dOnlyCmd?.ranAt) && Boolean(dOnlyCmd?.doneAt), JSON.stringify(dOnlyCmd));
+  eq('……gate 放行', s2.gate(), null);
+  s2.cleanup();
+}
+
 process.exit(summary());

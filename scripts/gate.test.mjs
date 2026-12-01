@@ -489,4 +489,36 @@ section('gate.sh 找不到 node 且 $LOGS 尚未建立：自動建 $LOGS 並記 
   rmSync(noNodeDir, { recursive: true, force: true });
 }
 
+section('honest-running-state AC-3：gate.mjs 對「預讀 chaos-check/SKILL.md → 改檔 → --round D → --report D ok」放行，真在 --round D 後又改檔仍擋 D:ask', 'P9');
+{
+  const s = scene();
+  const h = out(s.root, 'rev-parse', '--short', 'HEAD');
+  const go = () => decide({ payload: s.payload, monitorDir: s.monitorDir, skillHome: s.home });
+  writeFileSync(join(s.root, 'src/a.js'), 'changed\n');
+  const past = new Date(Date.now() - 20 * MIN * 1000);
+  utimesSync(join(s.root, 'src/a.js'), past, past);
+  s.write([
+    { ts: T(-30 * MIN), hook: 'UserPrompt', session: 's1', cwd: s.root, prompt: '修一下' },
+    { ts: T(-25 * MIN), hook: 'PostToolUse', session: 's1', cwd: s.root, tool: 'read_file', file: join(s.home, '.gemini/config/plugins', PLUGIN, 'skills/chaos-check/SKILL.md'), skill: `${PLUGIN}:chaos-check`, head: h },
+    { ts: T(-20 * MIN), hook: 'PostToolUse', session: 's1', cwd: s.root, tool: 'edit_file', file: join(s.root, 'src/a.js'), head: h },
+    { ts: T(-10 * MIN), hook: 'PostToolUse', session: 's1', cwd: s.root, tool: 'run_command', cmd: 'agy-pipeline --round D', head: h },
+    { ts: T(-9 * MIN), event: 'stage_report', stage: 'D', verdict: 'ok', note: '沒對到已知死法', by_session: 's1', cwd: s.root, source: 'ai' },
+  ]);
+  eq('預讀後改檔才 --round D → gate.mjs 放行（null）', go(), null);
+
+  writeFileSync(join(s.root, 'src/a.js'), 'changed again\n');
+  const later = new Date(Date.now() - 2 * MIN * 1000);
+  utimesSync(join(s.root, 'src/a.js'), later, later);
+  s.write([
+    { ts: T(-30 * MIN), hook: 'UserPrompt', session: 's1', cwd: s.root, prompt: '修一下' },
+    { ts: T(-25 * MIN), hook: 'PostToolUse', session: 's1', cwd: s.root, tool: 'read_file', file: join(s.home, '.gemini/config/plugins', PLUGIN, 'skills/chaos-check/SKILL.md'), skill: `${PLUGIN}:chaos-check`, head: h },
+    { ts: T(-20 * MIN), hook: 'PostToolUse', session: 's1', cwd: s.root, tool: 'edit_file', file: join(s.root, 'src/a.js'), head: h },
+    { ts: T(-10 * MIN), hook: 'PostToolUse', session: 's1', cwd: s.root, tool: 'run_command', cmd: 'agy-pipeline --round D', head: h },
+    { ts: T(-9 * MIN), event: 'stage_report', stage: 'D', verdict: 'ok', note: '沒對到已知死法', by_session: 's1', cwd: s.root, source: 'ai' },
+    { ts: T(-2 * MIN), hook: 'PostToolUse', session: 's1', cwd: s.root, tool: 'edit_file', file: join(s.root, 'src/a.js'), head: h },
+  ]);
+  check('--round D 之後真的又改檔 → gate.mjs 照擋 D:ask', (go()?.missing ?? []).includes('D:ask'), JSON.stringify(go()));
+  s.cleanup();
+}
+
 process.exit(summary());
