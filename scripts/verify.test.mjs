@@ -287,15 +287,15 @@ section('AC-1:--report E 有「沒看到」卻記 ok 不收;講「走了一遍�
 {
   const s = scene();
   s.write([said(-30 * MIN, '驗收一下'), callV(-20 * MIN)]);
-  let r = s.cli(['--report', 'E', 'ok', '第 1 趟\nAC-1 沒看到：沒有標題']);
+  let r = s.cli(['--report', 'E', 'ok', '第 1 趟\nAC-1 沒看到：[真實現場] 沒有標題']);
   check('有沒看到的卻記 ok → 不收', r.code === 1 && /found/.test(r.out), r.out);
   eq('沒有記下結論', s.events().filter((e) => e.event === 'stage_report').length, 0);
-  r = s.cli(['--report', 'E', 'found', '第 1 趟\nAC-1 沒看到：沒有標題\nAC-2 看到了：按鈕是藍色的']);
+  r = s.cli(['--report', 'E', 'found', '第 1 趟\nAC-1 沒看到：[真實現場] 沒有標題\nAC-2 看到了：[真實現場] 按鈕是藍色的']);
   check('found 收下;講走了一遍與每種幾條(跟儀表板同一句),不講「找到問題」「沒問題」', r.code === 0 && /走了一遍：2 條裡 1 條看到了、1 條沒看到/.test(r.out) && !/沒問題/.test(r.out), r.out);
   check('沒附原文的「看到了」當場講出來', /AC-2 寫看到了，卻沒附畫面上的原文/.test(r.out), r.out);
   check('提醒:驗收過了只有使用者能說', /驗收過了只有使用者能說/.test(r.out), r.out);
   r = s.cli(['--report', 'E', 'ok', '走了一遍，都看到了']);
-  check('一條都沒照格式寫 → 收下,但講明儀表板分不出看了哪幾條', r.code === 0 && /沒有一條照格式寫/.test(r.out), r.out);
+  check('一條都沒照格式寫 → 拒收（不准用一行純文字繞過）', r.code === 1, r.out);
   s.cleanup();
 }
 
@@ -438,7 +438,7 @@ section('英文那一份(規格:技能與寫給AI的話中英切換 AC-6):收工
   check('--round E:只有使用者能說 accepted、不准按儀表板的按鈕', /Only the user can say "accepted": never press the dashboard's button/.test(r), r);
   check('……要不要再走:說不用 → --decide、看過了說可以 → 才 --clear;「不用再走」不是「驗收過了」', /If they say no need: agy-pipeline --decide E skip/.test(r) && /"No need to walk through again" isn't "accepted": never record it as --clear/.test(r), r);
   check('……走完不要自己再走', /After walking through it, don't walk through it again on your own/.test(r), r);
-  const rec = s.cli(['--report', 'E', 'ok', 'Walk 1: http://localhost:5173\nAC-1 seen: "Welcome back"\nAC-2 seen: "Send"\nAC-3 can\'t verify: not visible on the screen']).out;
+  const rec = s.cli(['--report', 'E', 'ok', 'Walk 1: http://localhost:5173\nAC-1 seen [live]: "Welcome back"\nAC-2 seen [live]: "Send"\nAC-3 can\'t verify: not visible on the screen']).out;
   check('--report E:講 AI 說走了一遍,不是 accepted;只有使用者能說', /^✅ Recorded: /.test(rec) && /walked through/.test(rec) && /This is "what AI says", not accepted: only the user can say it's accepted/.test(rec), rec);
   check('……第一行不准講成 verified／passed／accepted', !/\bverified\b|\bpass(ed)?\b|\baccepted\b/i.test(rec.split('\n')[0]), rec.split('\n')[0]);
   s.cleanup();
@@ -534,7 +534,7 @@ section('魔鬼教官第一輪:分級卡那一行跟 E 那一格同一句——A
   const s = scene({ levels: { none: { id: 'T0', requires: [] }, code: { id: 'T1', requires: [] }, danger: { id: 'T2', requires: ['E'] } } });
   s.write([said(-40 * MIN, '驗收一下'), s.link(-39 * MIN), callV(-20 * MIN)]);
   s.touch('src/danger.js', -30 * MIN);
-  const r = s.cli(['--report', 'E', 'ok', '第 1 趟\nAC-1 看到了：首頁寫著「歡迎回來」\nAC-2 看到了：按鈕寫著「送出」']);
+  const r = s.cli(['--report', 'E', 'ok', '第 1 趟\nAC-1 看到了：[真實現場] 首頁寫著「歡迎回來」\nAC-2 看到了：[真實現場] 按鈕寫著「送出」']);
   check('--report E 回的那句拿這一輪的規格對:3 條裡 2 條看到了、AC-3 沒有結果', /3 條裡 2 條看到了；AC-3 沒有結果/.test(r.out), r.out);
   check('記完馬上回讀的那一筆講「剛剛」,不講「時間對不上」(魔鬼教官第二輪,LESSONS L42)', /記下了：剛剛AI 說走了一遍/.test(r.out) && !/對不上/.test(r.out), r.out);
   const rowOf = (sess) => sess?.tier?.requirements?.find((x) => x.key === 'E') ?? null;

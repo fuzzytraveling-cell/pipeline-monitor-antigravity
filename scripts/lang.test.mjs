@@ -1386,9 +1386,15 @@ section('Claude 替你跑的指令跟著語言換:設成英文,--round、--decid
   // E:叫了 verify、開了瀏覽器 → 有沒看到卻記 ok 不收 → 照格式記 found → 沒照格式的 → 之後又改了程式,要不要再走先問
   s.add([{ ts: T(-9 * MIN), hook: 'PreToolUse', tool: 'Skill', skill: `${PLUGIN}:verify`, prompt_id: 'p3' },
     { ts: T(-8 * MIN), hook: 'PreToolUse', tool: 'mcp__Claude_Browser__navigate', url_host: 'localhost:5173', prompt_id: 'p3' }]);
-  outs['--report E ok(有 not seen:不收)'] = s.run(['--report', 'E', 'ok', 'Walk 1: http://localhost:5173\nAC-1 not seen: no button']);
-  outs['--report E found(照格式)'] = s.run(['--report', 'E', 'found', 'Walk 1: http://localhost:5173 (this workspace\'s code)\nAC-1 seen: "Export"\nAC-2 not seen: expected a file, nothing there\nAC-3 can\'t verify: needs a login\nAC-4 seen: yes']);
-  outs['--report E ok(沒照格式)'] = s.run(['--report', 'E', 'ok', 'walked through it, looked fine']);
+  outs['--report A ok(缺必要內容:不收)'] = s.run(['--report', 'A', 'ok', 'written']);
+  outs['--precheck ok(漏題:不收)'] = s.run(['--precheck', 'ok', 'didn\'t match']);
+  outs['--precheck ok(合法)'] = s.run(['--precheck', 'ok', 'didn\'t match any known failure pattern\nEntry check: direct chats show on todo.\nSame-page check: no conflict.\nTransition check: waits cleanly.']);
+  outs['--report E ok(有 not seen:不收)'] = s.run(['--report', 'E', 'ok', 'Walk 1: http://localhost:5173\nAC-1 not seen [live]: no button']);
+  outs['--report E found(照格式)'] = s.run(['--report', 'E', 'found', 'Walk 1: http://localhost:5173 (this workspace\'s code)\nAC-1 seen [live]: "Export"\nAC-2 not seen [live]: expected a file, nothing there\nAC-3 can\'t verify: needs a login\nAC-4 seen [fixture]: yes']);
+  outs['--report E ok(沒照格式:不收)'] = s.run(['--report', 'E', 'ok', 'walked through it, looked fine']);
+  outs['--report E ok(漏來源:不收)'] = s.run(['--report', 'E', 'ok', 'Walk 1\nAC-1 seen: "Export"']);
+  outs['--report E ok(純假資料無原因:不收)'] = s.run(['--report', 'E', 'ok', 'Walk 1\nAC-1 seen [fixture]: "Export"']);
+  outs['--report E ok(純假資料附原因)'] = s.run(['--report', 'E', 'ok', 'Walk 1\nNo live check: CLI only\nAC-1 seen [fixture]: "Export"']);
   s.touch('src/app.js', '3\n');
   s.add([{ ts: T(-3 * MIN), hook: 'PostToolUse', tool: 'Edit', file: join(s.root, 'src/app.js'), prompt_id: 'p3' }]);
   outs['--round E(走過之後又改了程式)'] = s.run(['--round', 'E']);

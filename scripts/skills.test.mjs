@@ -163,7 +163,7 @@ section('AC-2：每一支技能的用語對照、三條通用判準的英文那�
   check('魔鬼教官：英文結論是 didn\'t match any known failure pattern，固定結尾講 looked 不是 passed', /This change didn't match any known failure pattern\./.test(chaos) && /This is "looked", not "passed"/.test(chaos));
   check('規格預審：英文結論是 didn\'t match any known failure pattern，固定結尾講 looked 不是 passed', /This spec didn't match any known failure pattern\./.test(precheck) && /This is "looked", not "passed"/.test(precheck));
   check('驗收：英文固定結尾是 This is a walk-through, not an acceptance.', verify.includes('**This is a walk-through, not an acceptance.**'));
-  check('驗收：英文三種結果（seen／not seen／can\'t verify）寫在格式裡', /AC-3 seen: "the original text on the screen"/.test(verify) && /AC-4 not seen:/.test(verify) && /AC-5 can't verify: reason/.test(verify));
+  check('驗收：英文三種結果（seen／not seen／can\'t verify）寫在格式裡', /AC-3 seen \[live\]: "the original text on the screen"/.test(verify) && /AC-4 not seen/.test(verify) && /AC-5 can't verify: reason/.test(verify));
 }
 
 section('AC-5：技能裡照指令英文分路的那幾句，真的是指令印的字', 'P2');
@@ -405,6 +405,49 @@ section('預設全面收斂任務板（default-suggestions-to-task-board AC-4）
   }
   check('skills/retrospect/SKILL.md 仍保留合法兜底與 --suggest 契約字樣',
     retro.includes('agy-pipeline --suggest') && retro.includes('不跑 `agy-pipeline --suggest`'));
+}
+
+section('四道硬卡榫契約（four-hard-workflow-guards）：rules/AGENTS.md 與 4 支技能同步（P2）', 'P2');
+{
+  const rules = readFileSync(join(ROOT, 'rules', 'AGENTS.md'), 'utf8');
+  const spec = textOf('spec');
+  const precheck = textOf('spec-precheck');
+  const chaos = textOf('chaos-check');
+  const verify = textOf('verify');
+
+  const rulesBytes = Buffer.byteLength(rules, 'utf8');
+  check(`rules/AGENTS.md 總大小維持 < 24,000 bytes（目前 ${rulesBytes} bytes）`, rulesBytes < 24000);
+  for (const tok of ['日常入口與時間線', '代價：', '入口拷問：', '同頁拷問：', '瞬間拷問：', '先紅再綠', '壞掉情況測試', '[真實現場]', '[隔離假資料]', '真實現場不適用：']) {
+    check(`rules/AGENTS.md 含「${tok}」`, rules.includes(tok), tok);
+  }
+  for (const tok of ['第 1 拍', '## 日常入口與時間線', '## Everyday entries & timeline', '代價：', 'Cost:', '--report A ok']) {
+    check(`skills/spec/SKILL.md 含「${tok}」`, spec.includes(tok), tok);
+  }
+  for (const tok of ['入口拷問：', '同頁拷問：', '瞬間拷問：', 'Entry check:', 'Same-page check:', 'Transition check:', '上限 3 條']) {
+    check(`skills/spec-precheck/SKILL.md 含「${tok}」`, precheck.includes(tok), tok);
+  }
+  for (const tok of ['反例／壞掉測試檢查', '強制記為 `found`']) {
+    check(`skills/chaos-check/SKILL.md 含「${tok}」`, chaos.includes(tok), tok);
+  }
+  for (const tok of ['[真實現場]', '[隔離假資料]', '[live]', '[fixture]', '真實現場不適用：', 'No live check:']) {
+    check(`skills/verify/SKILL.md 含「${tok}」`, verify.includes(tok), tok);
+  }
+}
+
+section('四道硬卡榫反向驗證（four-hard-workflow-guards）：舊預審 8 條上限與無代價明確不做不再殘留（P4）', 'P4');
+{
+  const precheck = textOf('spec-precheck');
+  const spec = textOf('spec');
+  const hasOld8Cap = (txt) => /上限 8 條|最嚴重的 8 條/.test(txt);
+  const hasBareNotDoing = (txt) => /## 明確不做\n（必填。空著就是範圍還沒想清楚。）/.test(txt);
+
+  check('P4 反向驗證：舊預審 8 條上限字樣必抓到', hasOld8Cap('一份規格預審發現清單（上限 8 條）'));
+  check('P4 正向驗證：新預審 3 條上限字樣必放過', !hasOld8Cap('技術死法發現上限 3 條，只留最嚴重的 3 條'));
+  check('P4 反向驗證：舊無代價明確不做範本必抓到', hasBareNotDoing('## 明確不做\n（必填。空著就是範圍還沒想清楚。）'));
+  check('P4 正向驗證：新帶代價明確不做範本必放過', !hasBareNotDoing('## 明確不做\n（必填，每條必帶具體「代價：…」。）'));
+
+  check('skills/spec-precheck/SKILL.md 不再殘留 8 條上限', !hasOld8Cap(precheck));
+  check('skills/spec/SKILL.md 不再殘留舊無代價明確不做範本', !hasBareNotDoing(spec));
 }
 
 process.exit(summary());

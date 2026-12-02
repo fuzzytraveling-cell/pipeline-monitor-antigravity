@@ -158,6 +158,9 @@ section('AC-1/AC-4: predictedTierOf 與 predictsDanger 跳過 code fence 與括�
 
 /* ════════════ 2. 預審與程式 D 徹底隔離 ════════════ */
 
+const PC_Q_ZH = '入口拷問：直接開對話仍出現在白板\n同頁拷問：兩區數字一致不打架\n瞬間拷問：等待回報時不提前亮紅燈';
+const PC_Q_EN = 'Entry check: direct chats still show on todo board\nSame-page check: counts match across panels\nTransition check: stays in progress while waiting';
+
 section('AC-2: 規格預審與程式 D 徹底隔離，不佔 D 輪次、不重設一輪、程式 D 仍從第 1 輪起算', 'P11');
 {
   const s = setupProject();
@@ -171,7 +174,7 @@ section('AC-2: 規格預審與程式 D 徹底隔離，不佔 D 輪次、不重�
       ev({ ts: T(-25 * MIN), hook: 'PostToolUse', tool: 'read_file', file: join(s.home, '.gemini/config/plugins', PLUGIN, 'skills/spec-precheck/SKILL.md'), skill: `${PLUGIN}:spec-precheck` }),
     ].join('\n') + '\n');
 
-    const res = runCli(s.root, s.monitorDir, s.home, ['--precheck', 'found', '找到 1 條\n- [P6] 第二條路還沒寫進 AC']);
+    const res = runCli(s.root, s.monitorDir, s.home, ['--precheck', 'found', `找到 1 條\n${PC_Q_ZH}\n- [P6] 第二條路還沒寫進 AC`]);
     eq('--precheck found 離開碼為 0', res.code, 0);
     check('--precheck 回傳明確註記不算程式 D', res.out.includes('不算程式 D'), res.out);
 
@@ -186,7 +189,7 @@ section('AC-2: 規格預審與程式 D 徹底隔離，不佔 D 輪次、不重�
 
     // 點名再預審一次：不重設 roundStart
     const roundBefore = sess?.roundFrom;
-    const pc2 = runCli(s.root, s.monitorDir, s.home, ['--precheck', 'ok', '沒對到已知死法']);
+    const pc2 = runCli(s.root, s.monitorDir, s.home, ['--precheck', 'ok', `沒對到已知死法\n${PC_Q_ZH}`]);
     eq('--precheck ok 離開碼為 0', pc2.code, 0);
     check('--precheck ok 不寫「沒問題」或通過（R2）', pc2.out.includes('沒對到已知死法') && !/沒問題/.test(pc2.out), pc2.out);
 
@@ -238,7 +241,7 @@ section('AC-3: 單一真相來源（終端機、collect、ui/app.js）與開工�
     ].join('\n') + '\n');
 
     // 長清單寫入 logs/reports/
-    const big = `找到 2 條\n- [P2] ${'很長的發現一'.repeat(120)}\n- [P6] ${'很長的發現二'.repeat(120)}`;
+    const big = `找到 2 條\n${PC_Q_ZH}\n- [P2] ${'很長的發現一'.repeat(120)}\n- [P6] ${'很長的發現二'.repeat(120)}`;
     const bigRes = runCli(s.root, s.monitorDir, s.home, ['--precheck', 'found', big]);
     eq('超長預審清單寫入成功', bigRes.code, 0);
     check('提示整份存在 reports/', bigRes.out.includes('reports/'), bigRes.out);
@@ -257,7 +260,9 @@ section('AC-3: 單一真相來源（終端機、collect、ui/app.js）與開工�
       cliOut.includes('預審之後規格有改動（要不要再預審由你決定）')
       && a?.precheck?.line?.includes('預審之後規格有改動（要不要再預審由你決定）'),
       `cli:\n${cliOut}\nui:\n${a?.precheck?.line}`);
-    check('長清單兩條都在 items 裡', a?.precheck?.items?.length === 2, JSON.stringify(a?.precheck?.items));
+    check('長清單兩條都在 items 裡',
+      Boolean(a?.precheck?.items?.some((x) => x.includes('[P2]')) && a?.precheck?.items?.some((x) => x.includes('[P6]'))),
+      JSON.stringify(a?.precheck?.items));
 
     // ui/app.js 的 agent() + workflow() + oldServerBanner() 真的在 ZH / EN 下跑過（不把 agent stub 成空字串）
     const appSrc = readFileSync(join(ROOT, 'ui', 'app.js'), 'utf8');
@@ -728,11 +733,11 @@ section('AC-5: 雙語模式（--lang en）零中文殘留、不含紅線禁詞�
     const rD = runCli(s.root, s.monitorDir, s.home, ['--round', 'D'], { lang: 'en' });
     check('--round D（en）未改程式時印出 Split reminder', rD.out.includes('Split reminder') && rD.out.includes('spec-precheck'), rD.out);
 
-    const rFound = runCli(s.root, s.monitorDir, s.home, ['--precheck', 'found', 'Found 1 issue\n- [P6] second path missing'], { lang: 'en' });
+    const rFound = runCli(s.root, s.monitorDir, s.home, ['--precheck', 'found', `Found 1 issue\n${PC_Q_EN}\n- [P6] second path missing`], { lang: 'en' });
     eq('--precheck found（en）離開碼 0', rFound.code, 0);
     check('--precheck found（en）零中文且不含禁詞', !CJK.test(rFound.out) && !/\b(?:passed|all clear|no problems|safe|verified)\b/i.test(rFound.out), rFound.out);
 
-    const rRec = runCli(s.root, s.monitorDir, s.home, ['--precheck', 'ok', 'didn\'t match any known failure pattern'], { lang: 'en' });
+    const rRec = runCli(s.root, s.monitorDir, s.home, ['--precheck', 'ok', `didn't match any known failure pattern\n${PC_Q_EN}`], { lang: 'en' });
     eq('--precheck ok（en）離開碼 0', rRec.code, 0);
     check('--precheck ok（en）沒有中文且不含禁詞', !CJK.test(rRec.out) && !/\b(?:passed|all clear|no problems|safe|verified)\b/i.test(rRec.out), rRec.out);
 
@@ -794,7 +799,7 @@ section('honest-running-state AC-3：沒重讀 spec-precheck/SKILL.md 直跑 --r
     const gWait = decide({ payload: { cwd: s.root, conversationId: 's1', terminationReason: 'NO_TOOL_CALL' }, monitorDir: s.monitorDir, skillHome: s.home });
     check('記結論前 gate 擋 A:precheck:report', gWait?.missing?.includes('A:precheck:report'), JSON.stringify(gWait));
 
-    const rPreOk = runCli(s.root, s.monitorDir, s.home, ['--precheck', 'ok', '沒對到已知死法'], { envExtra: { ANTIGRAVITY_CONVERSATION_ID: 's1' } });
+    const rPreOk = runCli(s.root, s.monitorDir, s.home, ['--precheck', 'ok', `沒對到已知死法\n${PC_Q_ZH}`], { envExtra: { ANTIGRAVITY_CONVERSATION_ID: 's1' } });
     eq('記 --precheck ok 成功', rPreOk.code, 0);
     const gDone = decide({ payload: { cwd: s.root, conversationId: 's1', terminationReason: 'NO_TOOL_CALL' }, monitorDir: s.monitorDir, skillHome: s.home });
     eq('記完 --precheck ok 後 gate 放行（不再誤擋 A:precheck）', gDone, null);

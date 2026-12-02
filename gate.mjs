@@ -160,7 +160,7 @@ export function decide({ payload, monitorDir = MONITOR_DIR, skillHome = undefine
     const aInTurn = [aStage.ranAt, aStage.doneAt, ...mine.filter((e) => isEditEvent(e) && isOpenSpec(e.file)).map((e) => e.ts)]
       .map((t) => Date.parse(t)).some((ms) => Number.isFinite(ms) && ms >= turnStart - SKEW_MS);
     if (aStage.precheck.state === 'none' && aStage.checklist?.parsed === true && aInTurn
-        && predictsDanger(aStage.checklist, dangerId) === true && precheckCmd && !blockedAlready('A:precheck')) {
+        && Boolean(aStage.doneAt) && predictsDanger(aStage.checklist, dangerId) === true && precheckCmd && !blockedAlready('A:precheck')) {
       const reason = [
         zhEn(
           `[產線監視器] 這一輪寫了預測至少 ${dangerId} 的規格，還沒開始寫程式，收工前還缺：`,

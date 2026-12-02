@@ -112,6 +112,7 @@
 | 工地復盤官技能（`retrospect`）與近期卡關純事實盤點（`--retrospect`） | [retrospect-skill](docs/升級摘要/retrospect-skill.md) |
 | 誠實任務板、F 主任派工／清理／歸檔與新版 Antigravity ROADMAP | [honest-task-board-director-dispatch](docs/升級摘要/honest-task-board-director-dispatch.md)；建議卡與任務板軟整併：[merge-suggestions-into-task-board](docs/升級摘要/merge-suggestions-into-task-board.md)；複製開工交辦按鈕收斂：[task-board-copy-button-scope](docs/升級摘要/task-board-copy-button-scope.md)；進行中狀態與預審同步：[honest-running-state-and-precheck-sync](docs/升級摘要/honest-running-state-and-precheck-sync.md)；建議卡預設全面改開在誠實任務板：[default-suggestions-to-task-board](docs/升級摘要/default-suggestions-to-task-board.md) |
 | 對話標題自動抓重點（Antigravity 標題、規格標題與去噪核心句，儀表板與白板共用） | [smart-conversation-title](docs/升級摘要/smart-conversation-title.md) |
+| 防 AI 繞過與假通過的四道硬卡榫（A 兩拍與代價硬驗、預審 3+3、反例測試、E 真實現場） | [four-hard-workflow-guards](docs/升級摘要/four-hard-workflow-guards.md) |
 
 每一列只寫「什麼情況、讀哪一份」。結案日期、實況還沒看過、還待你決定的事，寫在那份規格自己的施作紀錄裡——
 寫在這裡就是第二個真相來源，而且這一頁每個對話都會整份讀一次。新的規格放進最貼近的那一列；找不到才開新的一列。

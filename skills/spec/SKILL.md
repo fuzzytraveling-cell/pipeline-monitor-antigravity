@@ -72,20 +72,19 @@ description: A 寫規格這一關（產線監視器 agy-pipeline 帶的通用版
 - **R2 不准把「跑過」講成「通過」**——這個回饋唯一能證明的是什麼？指令被呼叫了？還是事情真的成了？
 - **R3 不准自己編數字**——這個數字的分母，是查得到的事實，還是編的？
 
-## 步驟
+## 步驟（兩拍結構）
 
+0. **第 1 拍（先對真實現場，禁建規格檔）**：先跑 `agy-pipeline --todo`／`--tasks`（或看現有活對話／worktree 與畫面），對使用者輸出白話預演：① 改完後真實現場會變怎樣、② 至少 2 條「不照標準流程走的日常入口」、③ 哪裡要拍板。**未對焦拍板前，嚴禁直接新建 `docs/規劃中/*.md`。**（僅若同一對話已先完成對焦並取得使用者明確拍板方向，才直接進第 2 拍落盤。）
 1. **讀手冊**：上表那些檔案，存在的才讀（先 `ls`，不要假設；`ls docs/` 順便看規格放哪一套資料夾）。回覆裡要說你讀了哪幾份、哪幾份找不到。
 2. **需求**：根據使用者的需求描述，一句話回答「這是為了解決什麼」。答不出來就先問，不要往下寫。修 bug 的話，寫「使用者會看到什麼」，不要寫「程式碼哪裡錯」。
 3. **分級預測**：列出你預測會動到的檔案，對照 `tiers` 寫「預測至少 T?（因為會碰到 …）」。
    把預測寫進規格——猜錯的話，寫程式那一關開工時會發現，那正是要它浮出來的時機。沒設定分級就照實寫。
    盤點完預計改動的檔案後，可先跑 `agy-pipeline --context <檔...>`（或加上 `--all`）即時反查這些檔案曾出現過的舊規格（`docs/升級摘要/`／`docs/done/`）與 `docs/FAILURE-PATTERNS.md` 條目並速讀相關刻意決定；**僅列字面上點名過該檔路徑的歷史紀錄，沒列到的不代表無關**（找不到命令時改用 `node "<agy-pipeline 的資料夾>/status.mjs" --context <檔...>`）。
-4. **六個問題**（只寫有觸發的，不要為了湊數而寫）：網路／時間／容量／併發／權限憑證／輸入畸形。
-   例子要從**這個專案自己的邊界**推：它有沒有後端？資料存在哪？靠不靠第三方服務？不要套別的專案的例子。
-5. **寫檔＋索引**：用 `write_file` 寫成 `docs/規劃中/<kebab-slug>.md`（英文那一套：`docs/planned/<kebab-slug>.md`）。檔名已存在就先讀它——可能是同一件事的舊規格，該更新不是另開。
+4. **日常入口與時間線＋六個問題**：必填 `## 日常入口與時間線`（至少 2 條非標準日常入口或時間線瞬間，不可寫佔位符）；六個技術問題（網路／時間／容量／併發／權限憑證／輸入畸形）只寫有觸發的，例子從這個專案自己的邊界推。
+5. **寫檔＋索引**：用 `write_file` 寫成 `docs/規劃中/<kebab-slug>.md`（英文那一套：`docs/planned/<kebab-slug>.md`）。檔名已存在就先讀它——可能是同一件事的舊規格，該更新不是另開。`## 明確不做` 每條都必須寫明 `代價：…`（EN：`Cost: …`），不可留空或寫「無／TBD」。
    之後搬家照同一套：點頭開工 → 進行中、結案 → 升級摘要；英文那一套是 planned → in-progress → done。
    索引那一行是唯一准改的既有檔案；除了那一行，索引檔的其他部分一個字都不動。
-6. **告訴儀表板規格在哪**：跑 `agy-pipeline --report A ok "docs/規劃中/<slug>.md"`（英文那一套就寫 `"docs/planned/<slug>.md"`；沒有這個指令的話：`node "<agy-pipeline 的資料夾>/status.mjs" --report A ok "…"`，
-   那個資料夾就是 `~/.gemini/config/plugins/agy-pipeline` 指向的位置）。儀表板靠這一行找到這一輪的清單；用終端機指令寫檔時感測器看不到那次寫檔，這一行就是唯一的線索。
+6. **告訴儀表板規格在哪（CLI 硬檢）**：跑 `agy-pipeline --report A ok "docs/規劃中/<slug>.md"`（英文那一套就寫 `"docs/planned/<slug>.md"`；找不到指令時：`node "<agy-pipeline 的資料夾>/status.mjs" --report A ok "…"`）。**指令會直接檢查該規格是否具 AC、`## 日常入口與時間線`（≥ 2 條）與 `## 明確不做` 每條皆帶實質 `代價：`／`Cost:`，缺項直接拒收（`exit 1`）零寫入。**
    **寫了幾份就記幾次**（一份一行）——儀表板、收工 hook 只認得記過的那幾份，漏記的那份清單不會被要求對。規格搬家（規劃中 → 進行中）之後再記一次新位置也可以。
 6.5. **預測達最高級（預設 T2）且專案已設定分級時，自動跑一輪規格預審**：
    - 先確認專案已設定分級（`.agents/pipeline-stages.json` 或 `.claude/pipeline-stages.json` 含有效 `tiers`，且非 `tiers.off`），且本份規格（或多份中的任一份）預測到該專案的最高級（`tiers.levels.danger.id`，預設 `T2`）。
@@ -109,6 +108,10 @@ description: A 寫規格這一關（產線監視器 agy-pipeline 帶的通用版
 ## 這是為了解決什麼
 （一句話。）
 
+## 日常入口與時間線
+- 非標準入口 1：…
+- 非標準入口 2／時間線：…
+
 ## 驗收條件
 **AC-1　<一句不含技術名詞的話>**
 > **白話**：<這一條在防什麼；可以用比喻，比喻要用這個專案的使用者的世界>
@@ -120,7 +123,9 @@ description: A 寫規格這一關（產線監視器 agy-pipeline 帶的通用版
 ▸ <類別>：<會發生什麼> → <畫面該說什麼／程式該怎麼辦>
 
 ## 明確不做
-（必填。空著就是範圍還沒想清楚。）
+（必填，每條必帶具體「代價：…」。）
+- <不做什麼>
+  - **代價**：<使用者在做某事時，畫面上實際會看到什麼限制>
 ```
 
 English:
@@ -133,6 +138,10 @@ Tier: <predicted at least T?, expected to touch: …>  or  <this project hasn't 
 ## What this solves
 (One sentence.)
 
+## Everyday entries & timeline
+- Entry 1: …
+- Entry 2 / timeline: …
+
 ## Acceptance criteria
 **AC-1 <one sentence with no technical terms>**
 > **In plain words**: <what this one guards against; a metaphor is fine, from this project's users' world>
@@ -144,7 +153,9 @@ Tier: <predicted at least T?, expected to touch: …>  or  <this project hasn't 
 ▸ <category>: <what happens> → <what the screen should say / what the code should do>
 
 ## Not doing (on purpose)
-(Required. Empty means the scope hasn't been thought through yet.)
+(Required; every item must state a concrete "Cost: …".)
+- <what is left out>
+  - **Cost**: <what the user actually sees or hits on screen because of this boundary>
 ```
 
 ## 品質門檻

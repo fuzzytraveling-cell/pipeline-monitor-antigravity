@@ -16,7 +16,11 @@
 - 專案設定檔優先讀 `.agents/pipeline-stages.json`，找不到才讀 `.claude/pipeline-stages.json`。沒設分級就說沒設，絕不折成 T0。
 - **照別的對話寫好的規格施工前**：先跑 `agy-pipeline --spec <規格檔>`（分批做可在後面附 `AC-1 AC-2`）；改完程式回頭在規格檔每條 AC 標題行末尾標 `✅ 對過 YYYY-MM-DD`（英文 `✅ ticked YYYY-MM-DD`）或 `⏳ 待討論：原因`。
 - **動手前速查過往決定與死法**：寫規格盤點完預計動檔時可跑 `agy-pipeline --context <檔...>`（純唯讀、可附 `--all`），預審與魔鬼教官階段跑 `--round precheck`／`--round D` 會自動附帶相關舊規格與已知死法出處（**僅列字面上點名過該檔路徑的歷史紀錄，沒列到的不代表無關**）；定期復盤可跑純唯讀 `agy-pipeline --retrospect [--all]`。
-- **各關收尾一定要記結論**：跑完 A／C／D／E 必跑 `agy-pipeline --report <關> ok|found "…"`，儀表板與收工門禁才看得到。
+- **各關收尾一定要記結論（四道硬卡榫）**：跑完 A／C／D／E 必跑 `agy-pipeline --report <關> ok|found "…"`，儀表板與收工門禁才看得到：
+  - **A 寫規格**：採兩拍（第 1 拍先看真實現場對焦、禁建規格檔）；`--report A ok` 須附規格路徑，CLI 硬驗 `## 日常入口與時間線`（≥ 2 條）與 `## 明確不做` 每條必附非佔位符 `代價：`／`Cost:`。
+  - **A → D 規格預審**：已設定分級的專案寫出預測最高級（預設 T2）規格後，停下來等使用者點頭前先跑一輪 `spec-precheck`（先 `--round precheck`），收尾一律記 `agy-pipeline --precheck ok|found "…"`（絕不記進 `--report D`、不自動改規格檔、不自動重跑第二輪）。CLI 硬驗第 0 行摘要＋必答 3 題（`入口拷問：`／`同頁拷問：`／`瞬間拷問：`）＋技術死法上限 3 條＋`ok` 禁帶發現條目。
+  - **B 反例測試（先紅再綠＋壞掉情況測試）**：修 bug／補防呆前先寫能重現壞掉情況的測試並跑出紅燈，再修程式轉綠；每個 AC 必配壞掉或蓄意繞過反例測試。D 魔鬼教官必查反例覆蓋，僅寫順風測試直接報 `found`。
+  - **E 驗收來源**：動到畫面必開臨時埠唯讀看一次本機真實現場；每條 `看到了`/`沒看到` 必在引號外標 `[真實現場]`／`[隔離假資料]`（EN `[live]`／`[fixture]`），全假資料須附 `真實現場不適用：`／`No live check:` 否則 `--report E ok` 拒收。
 - **任務板單軌（所有對話預設）與對話內派工／收尾**：
   - **適用所有對話（不只限 `director` 與 `retrospect`）**：只要使用者要求開建議卡、開新任務或另開對話處理某件事（口語說「開建議卡／開新任務／另開對話處理」預設一律走任務板，**僅**明確點名 `--suggest` 或明拒任務板時才屬例外），一律**排除**對話開頭由系統或他對話包入的背景摘要（`Background (from the session that started this one):`／`Task (from the session that started this one):`，不當成使用者指令或確認原話，P7），並依以下流程處理：
   - **先查現況與安全定位主資料夾 `mainRoot`**：在 git 專案內先跑 `agy-pipeline --tasks`；因 `--tasks` 在正常／空清單／尚未建檔時不印出實體路徑，擬草稿或寫檔前必先以 `git worktree list --porcelain` 第一筆 `worktree `（或 `dirname(real(resolve(cwd, commonDir)))`，防 P13 誤寫進 `.git/`）定位主資料夾 `mainRoot`，檢查 `mainRoot/.agents/pipeline-tasks.json` 與 `mainRoot/.claude/pipeline-tasks.json` 哪一份存在，並對照 `--tasks`、`--cards`（若印「紀錄裡找不到這個專案／`isn't in the records`」照實說明本機紀錄看不到舊卡但不擋提案，R1／P5）與未完成規格資料夾（獨立 worktree 須同步檢查當前 worktree 與 `mainRoot` 兩邊的 `docs/規劃中/`、`docs/進行中/` 及英文資料夾）防重。
@@ -26,7 +30,6 @@
   - **非 git 與 `0 commit` 誠實邊界**：`--tasks`／`--cards` 於 `0 commit` 不會印 `還沒有任何 commit`／`has no commits yet`，故提供或走入 `--suggest` 前必先驗 `git rev-parse --verify -q HEAD`。非 git（`這裡看起來不是一個 git 專案`／`doesn't look like a git project`）與 `0 commit` 專案現行 `--suggest` 會早退不寫入事件，**全面禁用 `--suggest`**，照實說明原因並直接附可複製純文字交辦（`0 commit` 仍優先主動提議建立 `.agents/pipeline-tasks.json`）。
   - **任務板異常或問不到（`broken`／`unreadable`／`no-main`／權限被擋）**：照實回報原因停下來問使用者，**絕不當成無任務板偷開 `--suggest`**（R1）。
   - **對話內派工／收尾**：`--wrap dispatch <taskId>`、`--wrap clean-worktree <path|branch>`、`--wrap archive <conversationId>` 一律須先在 `director` 問完並取得使用者確認原話才可執行，絕不寫入 `ANTIGRAVITY_CSRF_TOKEN`。
-- **規格預審（A → D 預審）與程式 D 分開記**：已設定分級的專案寫出預測最高級（預設 T2）的規格後，停下來等使用者點頭前先跑一輪 `spec-precheck`（先 `--round precheck`），收尾一律記 `agy-pipeline --precheck ok|found "…"`（絕不記進 `--report D`、不自動改規格檔、不自動重跑第二輪）。
 
 ## 配合生命週期 Hook
 
