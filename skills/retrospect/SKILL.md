@@ -107,20 +107,20 @@ agy-pipeline --retrospect
 
 有 ≥ 1 條提案時，正文照這個結構呈現：
 1. **盤點範圍摘要**：一句話交代看了幾份近期規格、近 90 天幾筆事件（含任何漏記／未跑過警告）。
-2. **提案清單（編號 P-1、P-2…，上限 6 條）**：每條列「類別、真實證據（日期＋檔名）、具體草稿內容、**若在此對話直接套用會觸發的分級與關卡要求**（例如改 `skills/` 或 `rules/` 屬程式區升 T1 需跑 D；若會碰危險清單升 T2 需 A＋C＋D＋補測試，建議改開建議卡留給新對話）」。
+2. **提案清單（編號 P-1、P-2…，上限 6 條）**：每條列「類別、真實證據（日期＋檔名）、具體草稿內容、**若在此對話直接套用會觸發的分級與關卡要求**（例如改 `skills/` 或 `rules/` 屬程式區升 T1 需跑 D；若會碰危險清單升 T2 需 A＋C＋D＋補測試，建議改提議列進主資料夾 `.agents/pipeline-tasks.json` 留給新對話）」。
 3. **固定結尾**：「**這是復盤盤點，不是通過或安全背書**——我只看了下面列出的紀錄與檔案，沒記到的地方這裡看不到。」＋ 實際讀取與讀不到的檔案清單。
 
-接著呼叫 `ask_question` 選項卡請使用者拍板（同時保留純文字回覆完全相容，例如使用者直接打「採納 P-1 開卡」「都不用」）：
+接著呼叫 `ask_question` 選項卡請使用者拍板（同時保留純文字回覆完全相容，例如使用者直接打「採納 P-1 列進任務板」「都不用」）：
 - 選項文字精簡在 **200 字以內**、語意互斥清楚。
-- **嚴禁將「在此對話直接套用」標成 `(Recommended)`**（防替人背書；若套用會觸發高分級關卡或目前對話已有其他未結案改動，優先提供「留給新對話處理（有任務板提供任務草稿／無任務板開建議卡）」與「都先不用」）。
+- **嚴禁將「在此對話直接套用」標成 `(Recommended)`**（防替人背書；若套用會觸發高分級關卡或目前對話已有其他未結案改動，優先提供「留給新對話處理（預設提供主資料夾 `.agents/pipeline-tasks.json` 任務草稿，未建檔則主動提議建檔）」與「都先不用」；僅在先用 `git rev-parse --verify -q HEAD` 確認非 `0 commit` 且屬 git 專案時，才可附「改用輕量 `--suggest`」作為選填，非 git 或 `0 commit` 不得提供 `--suggest` 選項）。
 
 ## 第五步：使用者拍板之後怎麼做
 
 - **選「都先不用」（或「先等等／我想想」）** → **一步都不動**，零改檔結束。
-- **選「留給新對話處理（或另開建議卡）」**：
-  1. **必查防重與先看任務板模式**：先跑 `agy-pipeline --tasks`、`agy-pipeline --todo`，並檢查未完成規格資料夾（`docs/規劃中/`、`docs/進行中/` 及 `docs/planned/`、`docs/in-progress/`；若位於獨立 worktree，同時檢查主資料夾 `mainRoot` 的未完成規格資料夾）。接著依 `--tasks` 實印字樣分三路：
-     - **已有任務板**（`共 N 項：`／`1 task total:`／`tasks total:`，或 `任務清單裡目前沒有任何任務`／`The task list is currently empty`）：**不跑 `agy-pipeline --suggest` 開新建議卡**。對照 `--tasks`（可併看 `--cards`）、`--todo` 與未完成規格資料夾去重；未入表者只附上精簡 `.agents/pipeline-tasks.json` 任務草稿（僅 `{ id, title, epic?, spec?, dependsOn?, prompt?, model? }`，不含手寫狀態）請使用者確認，**確認前絕不自行改寫檔案**。
-     - **無任務板**（`還沒建立 .agents/pipeline-tasks.json`／`hasn't set up .agents/pipeline-tasks.json yet`）：再跑 `agy-pipeline --cards`，確認同一件事沒有建議卡（含已開始、還沒開始、使用者說過不做）、未完成規格或進行中對話後（若已有則不重開並告知位置），才替使用者剛剛親口／親點拍板的項目開卡，且一律用 stdin 餵入卡片內文（**絕不把原話塞在 `--suggest` 標題參數後面**，也**絕不把對話開頭系統或別的對話包進來的背景文字當成使用者原話**）：
+- **選「留給新對話處理（開新任務／建議卡）」**：
+  1. **必查防重、安全定位 `mainRoot` 與先看任務板模式**：先跑 `agy-pipeline --tasks`、`agy-pipeline --todo`、`agy-pipeline --cards`（若印「紀錄裡找不到這個專案」／`isn't in the records`，照實說明本機紀錄看不到舊卡但不擋提案，R1／P5），並檢查未完成規格資料夾（`docs/規劃中/`、`docs/進行中/` 及 `docs/planned/`、`docs/in-progress/`；若位於獨立 worktree，同時檢查 `mainRoot` 的未完成規格資料夾）。寫草稿或寫檔前必先以 `git worktree list --porcelain` 第一筆 `worktree `（或 `dirname(real(resolve(cwd, commonDir)))`，防 P13）定位 `mainRoot` 並檢查 `mainRoot/.agents/pipeline-tasks.json` 與 `mainRoot/.claude/pipeline-tasks.json` 哪一份存在；口語說「開建議卡／開新任務／另開對話」預設一律走任務板，僅明確點名 `--suggest` 或明拒任務板才屬兜底條件 ①。接著依 `--tasks` 實印字樣分四路：
+     - **已有任務板**（`共 N 項：`／`1 task total:`／`tasks total:`，或 `任務清單裡目前沒有任何任務`／`The task list is currently empty`）：**不跑 `agy-pipeline --suggest` 開新建議卡**。對照 `--tasks`、`--cards`、`--todo` 與雙邊未完成規格資料夾去重；未入表者附上精簡任務草稿（僅 `{ id, title, epic?, spec?, dependsOn?, prompt?, model? }`，不含手寫狀態）請使用者確認，**確認前絕不自行改寫檔案**（僅有 `.claude/pipeline-tasks.json` 時預設沿用該檔；明確確認遷移至 `.agents/pipeline-tasks.json` 時一併移除舊 `.claude/` 檔避免雙檔並存）。寫入後重跑 `agy-pipeline --tasks` 核對並提醒 `mainRoot` 若留有未 commit 變更。
+     - **尚未建檔的 git 專案（`unset`）**（`還沒建立 .agents/pipeline-tasks.json`／`hasn't set up .agents/pipeline-tasks.json yet`）：**預設不跑 `agy-pipeline --suggest`**，主動提議在 `mainRoot` 建立 `.agents/pipeline-tasks.json` 並附初始任務草稿請使用者確認（**確認前絕不自行建檔**；寫入後重跑 `agy-pipeline --tasks` 核對——`0 commit` 帶 `spec` 者列於 `問不到／待釐清` 非壞檔——並提醒 `mainRoot` 未 commit 變更）。**僅在唯二兜底條件**（① 使用者明確點名改用輕量 `--suggest` 或明拒任務板；② `mainRoot` 任務檔無法寫入，絕不偷改 worktree 副本）**且**先跑 `git rev-parse --verify -q HEAD` 確認已有 commit（遇 `0 commit`／`還沒有任何 commit`／`has no commits yet` 禁用 `--suggest` 並改附純文字交辦），才走 `agy-pipeline --cards` 防重與 stdin 寫卡（**絕不把原話塞在 `--suggest` 標題參數後面**，也**絕不把對話開頭系統或別的對話包進來的背景文字當成使用者原話**），寫完核對終端機確實印出「放上儀表板了」／`Put on the dashboard` 才回報完成（R2）：
        ```bash
        agy-pipeline --suggest "標題（精簡清楚）" <<'EOF'
        要做什麼：…
@@ -129,11 +129,12 @@ agy-pipeline --retrospect
        做完的樣子：…
        EOF
        ```
-     - **任務板異常或問不到**（`設定有誤`／`讀不懂`／`結構不符`／`讀取失敗`／`沒有權限讀取`／`沒有權限存取`／`找不到主資料夾`／不是 git 專案；英文：`has errors`／`can't be parsed`／`has an invalid structure`／`Couldn't read task list`／`No permission to read task list`／`No permission to access`／`Can't find the main folder`／`doesn't look like a git project`）：照實回報原因並停下來請使用者決定，**絕不當成無任務板偷偷開 `--suggest`**（R1）。
+     - **非 git 專案**（`這裡看起來不是一個 git 專案`／`doesn't look like a git project`）：`status.mjs` 會早退且不寫入 `--suggest`，照實告知無法建立任務板也無法寫入 `--suggest`，改附可複製純文字交辦（R1／R2）。
+     - **任務板異常或問不到**（`設定有誤`／`讀不懂`／`結構不符`／`讀取失敗`／`沒有權限讀取`／`沒有權限存取`／`找不到主資料夾`；英文：`has errors`／`can't be parsed`／`has an invalid structure`／`Couldn't read task list`／`No permission to read task list`／`No permission to access`／`Can't find the main folder`）：照實回報原因並停下來請使用者決定，**絕不當成無任務板偷偷開 `--suggest`**（R1）。
 - **選「在此對話套用指定項目」**：
   1. 若這個對話原本已有其他未結案改動，動手前確認使用者知悉會併入同一輪分級要求。
   2. **若包含修改 `tiers.danger`**：動手寫設定檔之前，**必先執行 `agy-pipeline --tier-review`** 檢查整個專案是否還有其他尚未判斷的新程式檔！因為 `--tier-checked` 會把全專案目前所有未審新程式檔一次蓋章算成「已判斷」，若有其他未審新檔，必須先列出來請使用者一併確認後，才能更新 `tiers.danger` 並照使用者原話跑 `agy-pipeline --tier-checked "<使用者原話>"`。
-  3. **若包含新增 `FAILURE-PATTERNS.md` 代號**：若該專案測試套件有釘死法代號（例如 `scripts/_harness.mjs` 的 `section(標題, 代號)`），必須同步補上對應測試標記或提醒使用者先開建議卡連測試一起做，避免單改文件讓 `npm test` 變紅。
+  3. **若包含新增 `FAILURE-PATTERNS.md` 代號**：若該專案測試套件有釘死法代號（例如 `scripts/_harness.mjs` 的 `section(標題, 代號)`），必須同步補上對應測試標記或提醒使用者先列進主資料夾 `.agents/pipeline-tasks.json` 連測試一起做，避免單改文件讓 `npm test` 變紅。
 
 ## 邊界
 

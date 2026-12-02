@@ -326,4 +326,85 @@ section('結案升版改動危險版本檔與 D 順序提醒（中英一致，ch
   check('禁語檢查對「passed」必抓到（P4 反向驗證）', forbidden.test('must be passed before stamp'));
 }
 
+section('預設全面收斂任務板（default-suggestions-to-task-board AC-1/AC-2/AC-3）：rules/AGENTS.md 與 retrospect 全面對齊預設主資料夾任務板、安全定位與邊界分流', 'P2');
+{
+  const rules = readFileSync(join(ROOT, 'rules', 'AGENTS.md'), 'utf8');
+  const retro = textOf('retrospect');
+  const statusSrc = readFileSync(join(ROOT, 'status.mjs'), 'utf8').replace(/\\'/g, '\'');
+  const todoSrc = readFileSync(join(ROOT, 'lib', 'todo.mjs'), 'utf8').replace(/\\'/g, '\'');
+  const reportSrc = readFileSync(join(ROOT, 'lib', 'cliReport.mjs'), 'utf8').replace(/\\'/g, '\'');
+  const cliSrc = `${statusSrc}\n${todoSrc}\n${reportSrc}`;
+
+  for (const token of [
+    '這裡看起來不是一個 git 專案',
+    'doesn\'t look like a git project',
+    '還沒有任何 commit',
+    'has no commits yet',
+    '紀錄裡找不到這個專案',
+    'isn\'t in the records',
+    '放上儀表板了',
+    'Put on the dashboard',
+  ]) {
+    check(`CLI 實印字樣「${token}」同步存在於 rules/AGENTS.md 與 skills/retrospect/SKILL.md`,
+      cliSrc.includes(token) && rules.includes(token) && retro.includes(token), token);
+  }
+
+  for (const token of [
+    '適用所有對話（不只限 `director` 與 `retrospect`）',
+    'git worktree list --porcelain',
+    'dirname(real(resolve(cwd, commonDir)))',
+    '.claude/pipeline-tasks.json',
+    '一併移除舊 `.claude/` 檔',
+    'Background (from the session that started this one):',
+    'Task (from the session that started this one):',
+    'git rev-parse --verify -q HEAD',
+    '主動提議',
+    '唯二 `--suggest` 兜底條件',
+    '--wrap dispatch',
+    '問不到／待釐清',
+    '絕不偷改 worktree 副本',
+  ]) {
+    check(`rules/AGENTS.md 含「${token}」`, rules.includes(token), token);
+  }
+
+  for (const token of [
+    'git worktree list --porcelain',
+    'dirname(real(resolve(cwd, commonDir)))',
+    '.claude/pipeline-tasks.json',
+    '一併移除舊 `.claude/` 檔',
+    'git rev-parse --verify -q HEAD',
+    '主動提議',
+    '唯二兜底條件',
+    '問不到／待釐清',
+    '絕不偷改 worktree 副本',
+    '先列進主資料夾 `.agents/pipeline-tasks.json` 連測試一起做',
+  ]) {
+    check(`skills/retrospect/SKILL.md 含「${token}」`, retro.includes(token), token);
+  }
+}
+
+section('預設全面收斂任務板（default-suggestions-to-task-board AC-4）：rules/AGENTS.md 與 retrospect 不再殘留舊預設 --suggest 退化句（成對正反例驗證）', 'P4');
+{
+  const rules = readFileSync(join(ROOT, 'rules', 'AGENTS.md'), 'utf8');
+  const retro = textOf('retrospect');
+  const LEGACY_TOKENS = [
+    '無任務板小專案維持 `--suggest` 兜底',
+    '有任務板提供任務草稿／無任務板開建議卡',
+    '提醒使用者先開建議卡連測試一起做',
+    '建議改開建議卡留給新對話',
+    '選「留給新對話處理（或另開建議卡）」',
+  ];
+  const hasLegacyDefault = (txt) => LEGACY_TOKENS.some((tok) => txt.includes(tok));
+
+  // P4 成對正反例：必抓舊退化句、必放過合法兜底說明中的 --suggest
+  check('P4 反向驗證：舊預設退化句必抓到', hasLegacyDefault('無任務板小專案維持 `--suggest` 兜底'));
+  check('P4 正向驗證：合法兜底條件說明中的 --suggest 必放過', !hasLegacyDefault('僅在使用者明確點名 `--suggest` 或無法寫入主資料夾時才退回 `agy-pipeline --suggest` 兜底'));
+
+  for (const tok of LEGACY_TOKENS) {
+    check(`rules/AGENTS.md 與 retrospect 不再殘留「${tok}」`, !rules.includes(tok) && !retro.includes(tok), tok);
+  }
+  check('skills/retrospect/SKILL.md 仍保留合法兜底與 --suggest 契約字樣',
+    retro.includes('agy-pipeline --suggest') && retro.includes('不跑 `agy-pipeline --suggest`'));
+}
+
 process.exit(summary());

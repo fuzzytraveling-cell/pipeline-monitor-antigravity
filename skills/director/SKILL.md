@@ -1,6 +1,6 @@
 ---
 name: director
-description: F 工地主任（產線監視器 agy-pipeline 帶的通用版）：讀「還差什麼」總表（agy-pipeline --todo）與誠實任務板（agy-pipeline --tasks），給一個下一步的建議，不給選單；已建任務板的專案改提 .agents/pipeline-tasks.json 草稿待確認、不再重複開 --suggest，無任務板才用 agy-pipeline --suggest 開建議卡；把這個對話能一起做的收尾（含清理已合併 worktree 與歸檔已結案對話）或已解鎖任務派工合成一個問題，確認後才動手，按結案留給使用者。使用者說「主任」「工地主任」「下一步做什麼」「巡一圈」時用；回「照建議收尾」是在回答它，不是叫它。 English — the Site director (the general version that comes with Pipeline Monitor for Antigravity) reads the "What's left" board (agy-pipeline --todo) and task board (agy-pipeline --tasks), giving one next step, not a menu; in projects with a task board it proposes .agents/pipeline-tasks.json drafts instead of raising --suggest cards, using agy-pipeline --suggest only without a task board; it combines wrap-up (including merged worktree cleanup and closed conversation archiving) or unlocked task dispatch into one question, executes only confirmed steps via agy-pipeline --wrap, and leaves Close to the user. Use when the user says "site director", "what's next", "walk the site", "what should I do next"; when the user answers "wrap up as suggested", that's an answer to it, not a call for it.
+description: F 工地主任（產線監視器 agy-pipeline 帶的通用版）：讀「還差什麼」總表（agy-pipeline --todo）與誠實任務板（agy-pipeline --tasks），給一個下一步的建議，不給選單；預設一律改開在主資料夾 .agents/pipeline-tasks.json（已建檔給草稿、未建檔主動提議建立並附草稿待確認），僅明確指定 --suggest 或無法寫入主資料夾（且有 commit）才退回 --suggest，非 git 或 0 commit 附純文字交辦，任務板異常停手不偷開；把收尾（含清理已合併 worktree 與歸檔已結案對話）或已解鎖任務派工合成一個問題，確認後才動手，按結案留給使用者。使用者說「主任」「工地主任」「下一步做什麼」「巡一圈」時用；回「照建議收尾」是在回答它，不是叫它。 English — the Site director (the general version that comes with Pipeline Monitor for Antigravity) reads the "What's left" board (agy-pipeline --todo) and task board (agy-pipeline --tasks), giving one next step, not a menu; defaults to the main folder's .agents/pipeline-tasks.json (proposing drafts or offering to create it when unset), falling back to agy-pipeline --suggest only on explicit request or unwritable main folder (with commits), plain-text handoff outside git or at 0 commits, and stopping on task-board errors; combines wrap-up (including merged worktree cleanup and closed conversation archiving) or unlocked task dispatch into one question, executes only confirmed steps via agy-pipeline --wrap, and leaves Close to the user. Use when the user says "site director", "what's next", "walk the site", "what should I do next"; when the user answers "wrap up as suggested", that's an answer to it, not a call for it.
 ---
 
 # F —— 工地主任（通用版）
@@ -53,7 +53,7 @@ F 不是一關：叫你不算哪一關被叫，也不讓「這一輪」重新起
 
 ## 產出什麼、不產出什麼
 
-**產出**：一則回覆——一個下一步（附為什麼）；下一步就在這個對話的話，接著那**一個**問題；最多一行「白板上另外還有什麼」；開了哪幾張卡、哪幾件沒開與為什麼。
+**產出**：一則回覆——一個下一步（附為什麼）；下一步就在這個對話的話，接著那**一個**問題；最多一行「白板上另外還有什麼」；待確認的任務草稿（或待確認兜底 `--suggest`／非 git 與 0 commit 純文字交辦）、哪幾件沒列與為什麼。
 
 **不產出**：選單（「你要先做這個還是那個？」）；任何檔案的修改；任何一個收尾的動作。
 
@@ -105,7 +105,7 @@ agy-pipeline --tasks
 | ④ | 「這個對話沒有還差的事了——可以按結案」（Nothing left on the list…: you can press Close） | 到儀表板把那個對話按結案 |
 | ⑤ | 其他還差的：缺哪一關、清單沒對、沒存、沒併、章 | 到那個對話說「主任」，那裡會把收尾合成一個問題 |
 | ⑥ | 看不到的：「資料夾不在了…」「問不到…」（is gone…／Couldn't check…） | 照那一句講看不到什麼，請使用者決定要不要按結案 |
-| ⑦ | 白板上一件都沒有 | 已經決定、還沒開始的事：先看 `--tasks` 列出的 `可開工` 任務（已解鎖、主資料夾乾淨時可提議派工）；或無任務板專案第四步找到的新決定事項、或尚未清理的「還沒開始的建議卡」（`agy-pipeline --cards`）；這個專案都沒有，就指白板上寫著可開工任務或還沒開始的建議卡的那個專案 |
+| ⑦ | 白板上一件都沒有 | 已經決定、還沒開始的事：先看 `--tasks` 列出的 `可開工` 任務（已解鎖、主資料夾乾淨時可提議派工）；或第四步找到的新決定事項（預設提議寫入或建立主資料夾 `.agents/pipeline-tasks.json`）、或尚未清理的「還沒開始的建議卡」（`agy-pipeline --cards`）；這個專案都沒有，就指白板上寫著可開工任務或還沒開始的建議卡的那個專案 |
 
 - 同一級有好幾個：挑「最後動作」最近的那一個（白板每一行都寫了），一樣近就照白板的順序。
 - 下一步只給**一個**。後面最多一行「白板上另外還有 N 個對話有事（其中 M 件等你決定）」——照白板數，不列出來、不問要先做哪個。
@@ -127,7 +127,7 @@ agy-pipeline --tasks
 | 7 | 專案底下「main 有 N 個新存檔可以 push」（main has … to push）；或第 6 步會讓 main 多出存檔、而這個專案有 GitHub（`git remote -v` 看得到） | 推上 GitHub。⚠️ 推的是**整個 main**：main 那一行現在就有的，是先前併進來、還沒推的，問題裡講會一起推 |
 | 8 | 最上面「⚠️ 儀表板的服務還在跑…」；或第 6 步之後可能出現 | 重啟儀表板——寫成「併完白板最上面說要才做」，不自己猜要不要 |
 | 9 | 「還沒蓋過章」（Never stamped）、「蓋章之後又存了 N 次」（… since the last stamp） | 蓋章，一定最後（見下面那條） |
-| 10 | （第四步）前提就是這一次收尾的新事項 | 無任務板專案開卡排最後；有任務板專案附上 `.agents/pipeline-tasks.json` 任務草稿待確認（不開 `--suggest`） |
+| 10 | （第四步）前提就是這一次收尾的新事項 | 預設附上主資料夾 `.agents/pipeline-tasks.json` 任務草稿待確認（未建檔主動提議建檔，不開 `--suggest`）；僅符唯二兜底條件且經 `git rev-parse --verify -q HEAD` 確認已有 commit 才列 `--suggest` 開卡（排最後）；非 git 或 0 commit 改附可複製純文字交辦 |
 | 11 | （可選，人確認才做）這次併完 main 留下的已合併舊 worktree／已結案對話，或 `--tasks` 新解鎖的 `可開工` 任務 | 附上明確目標：清理已合併舊 worktree（不用 `--force`、絕不移除當前 `cwd`）、歸檔已按結案對話、或替 `<taskId>` 派工開新對話。**派工無論放在 `ask_question` 選項卡或純文字詢問，皆必明講「新對話將開在主資料夾」及型號規則（有設 `task.model` 寫明型號，未設明講「未指定型號，沿用 Antigravity 預設」），絕不自動執行。** |
 
 問題的最後一句：「你說『照建議收尾』就照這個順序做；要改哪一步直接講。按結案留給你按。」（也可同時搭配精簡的 `ask_question` 選項卡讓使用者一鍵拍板，選項精簡在 200 字內；保留純文字回話完全相容。）
@@ -163,31 +163,29 @@ agy-pipeline --tasks
 
 分不出是不是他決定的 → 不開也不出草稿，問他一句。途中看到的毛病、`docs/規劃中/`（`docs/planned/`）裡的規格（寫好了不等於點過頭）、舊規格、別的專案的事，都不算。
 
-**先依 `agy-pipeline --tasks` 的實印字樣分三路，決定任務板單軌還是 `--suggest` 兜底**：
+**預設一律收斂到主資料夾的誠實任務板，先安全定位並依 `agy-pipeline --tasks` 分路**：
+
+- **定位 `mainRoot` 與檢查 `.agents/`／`.claude/`**：因 `--tasks` 在正常、空清單或尚未建檔時不印實體路徑，先用 `git worktree list --porcelain` 第一筆 `worktree `（或 `dirname(real(resolve(cwd, commonDir)))`，與 `lib/git.mjs` 同一算法，防 P13 誤落入 `.git/`）定位 `mainRoot`，再檢查 `mainRoot/.agents/pipeline-tasks.json` 與 `mainRoot/.claude/pipeline-tasks.json` 哪一份存在。
+- **去重與口語規則**：同時對照 `--tasks`、`--cards`（若印「紀錄裡找不到這個專案」／`isn't in the records`，照實說明本機紀錄看不到舊卡但不擋流程，R1／P5）與未完成規格資料夾（位於獨立 worktree 時須同步檢查當前 worktree 與 `mainRoot` 兩邊的未完成規格資料夾：`docs/規劃中/`、`docs/進行中/` 及英文資料夾，P6）。口語說「開建議卡／開新任務／另開對話」預設一律走任務板，**僅**使用者明確點名 `--suggest` 或明拒任務板時才屬兜底條件 ①。
 
 | `--tasks` 印出的字（英文） | 意思 | 你怎麼做 |
 |---|---|---|
-| `共 N 項：`／`任務清單裡目前沒有任何任務`（`1 task total:`／`tasks total:`／`The task list is currently empty`） | 這個專案**已有任務板**（含空陣列） | **不跑 `agy-pipeline --suggest` 開新建議卡**。對照 `--tasks`（並可併看 `--todo`／`--cards`）去重：已在表上 → 不重複列，講在哪；分不出是不是同一件 → 照實問他；尚未入表者附上精簡 `.agents/pipeline-tasks.json` 任務草稿（僅 `{ id, title, epic?, spec?, dependsOn?, prompt?, model? }`，不含手寫狀態）請使用者確認，**確認前絕不自行改寫檔案**。若 `--todo`／`--cards` 仍顯示有待清理未開始舊建議卡（含他專案指過來的），照實提醒 |
-| `還沒建立 .agents/pipeline-tasks.json`（`hasn't set up .agents/pipeline-tasks.json yet`） | 這個專案**無任務板** | 走下面原輕量 `--suggest` 兜底流程 |
-| `設定有誤`／`讀不懂`／`結構不符`／`讀取失敗`／`沒有權限讀取`／`沒有權限存取`／`找不到主資料夾`／不是 git 專案（`has errors`／`can't be parsed`／`has an invalid structure`／`Couldn't read task list`／`No permission to read task list`／`No permission to access`／`Can't find the main folder`／`doesn't look like a git project`） | 任務板**異常或問不到** | 照實回報原因並停下來請使用者決定，**絕不當成無任務板偷偷開 `--suggest`**（R1） |
+| `共 N 項：`／`任務清單裡目前沒有任何任務`（`1 task total:`／`tasks total:`／`The task list is currently empty`） | 這個專案**已有任務板**（含空陣列） | **不跑 `agy-pipeline --suggest` 開新建議卡**。完成防重後（分不出是否同一件 → 照實問他），附上精簡任務草稿（僅 `{ id, title, epic?, spec?, dependsOn?, prompt?, model? }`，不含手寫狀態）待確認，**確認後才寫入 `mainRoot` 既有任務檔**（僅有 `.claude/pipeline-tasks.json` 時預設沿用該檔；僅明確確認遷移至 `.agents/pipeline-tasks.json` 時才建新檔並**一併移除舊 `.claude/` 檔**避免雙檔並存）。若 `--todo`／`--cards` 仍顯示有待清理未開始舊建議卡，照實提醒 |
+| `還沒建立 .agents/pipeline-tasks.json`（`hasn't set up .agents/pipeline-tasks.json yet`） | 這個專案**尚未建檔（`unset`）** | **預設不開 `--suggest`**。完成防重後主動提議在 `mainRoot` 建立 `.agents/pipeline-tasks.json` 並附初始任務草稿待確認（**確認前零改檔**）。提供選填 `--suggest` 彈性或欲改走兜底前，必先執行 `git rev-parse --verify -q HEAD`：失敗（`0 commit`）即禁用 `--suggest`、明講原因並於兜底時改附純文字交辦 |
+| `這裡看起來不是一個 git 專案`（`doesn't look like a git project`） | **非 git 專案** | `status.mjs` 會早退且不寫入 `--suggest`，照實說明「這裡不是 git 專案，無法建立任務板也無法寫入 `--suggest`」，直接在回覆附可複製純文字交辦（R1／R2） |
+| `設定有誤`／`讀不懂`／`結構不符`／`讀取失敗`／`沒有權限讀取`／`沒有權限存取`／`找不到主資料夾`（`has errors`／`can't be parsed`／`has an invalid structure`／`Couldn't read task list`／`No permission to read task list`／`No permission to access`／`Can't find the main folder`） | 任務板**異常或問不到** | 照實回報原因並停下來請使用者決定，**絕不當成無任務板偷偷開 `--suggest`**（R1） |
 
-**無任務板專案才走的原輕量 `--suggest` 開卡（先查有沒有了）**：
+**唯二允許退回輕量 `--suggest` 兜底的情況（先驗 `git rev-parse --verify -q HEAD` 與 `agy-pipeline --cards`）**：
 
-```bash
-agy-pipeline --cards
-```
-
-- 同一件事已經有卡——還沒開始、已開始、使用者說不做了、被同名的取代，**都算有** → 不開，講一句在哪一區、哪一種。說不做了的就是他決定不做了，不准再開。
-- 已經有規格（`docs/` 底下）、或白板上有對話在做 → 不開，講在哪裡。
-- 分不出是不是同一件 → 不開，講「可能已經有了：「標題」——不是的話你說一聲」。
-- 寫了前提（例如「等這一段結案、併進 main 才開工」）→ 照事實查：規格在哪一個資料夾、那個存檔在不在 main 上（`git merge-base --is-ancestor <存檔> main`）。
-  還沒成 → 不開，講等什麼；前提就是這一次的收尾 → 開卡排在第三步的最後一步。
-
-**怎麼開（僅無任務板專案）**：
-
-- 用 `agy-pipeline --suggest "標題" <<'EOF' … EOF` 把建議卡寫入紀錄，儀表板會顯示在該專案的「建議新增的對話」區。
-- 卡上寫：要做什麼、決定寫在哪（檔名＋原話）、前提、做完的樣子。新對話只看得到卡上的字，要寫到它不用回頭問。
-- 超過三件：開三張，講「還有 N 件決定了、沒開卡」——N 照檔案數。
+- 條件 ① **使用者明確指定**改用輕量 `--suggest`（點名 `--suggest` 或明拒建立／寫入任務板），且 `git rev-parse --verify -q HEAD` 確認已有 commit。
+- 條件 ② `mainRoot` 的 `.agents/pipeline-tasks.json` **無法寫入**（目錄唯讀、權限不足或 worktree 寫檔邊界觸不到主資料夾——**絕不偷改當前 worktree 副本冒充主資料夾已生效**），且 `git rev-parse --verify -q HEAD` 確認已有 commit（先照實說明無法寫入原因）。
+- 遇 `0 commit`（`還沒有任何 commit`／`has no commits yet` 或 `git rev-parse --verify -q HEAD` 失敗）或非 git 專案時，**全面禁用 `--suggest`**，改附可複製純文字交辦。
+- 符合兜底條件並走 `--suggest` 時，必先跑 `agy-pipeline --cards` 查重（印「紀錄裡找不到這個專案」／`isn't in the records` 則照實講看不到舊卡但不擋）：
+  - 同一件事已經有卡——還沒開始、已開始、使用者說不做了、被同名的取代，**都算有** → 不開，講一句在哪一區、哪一種。說不做了的就是他決定不做了，不准再開。
+  - 已經有規格（`docs/` 底下）、或白板上有對話在做 → 不開，講在哪裡。
+  - 分不出是不是同一件 → 不開，講「可能已經有了：「標題」——不是的話你說一聲」。
+  - 寫了前提（例如「等這一段結案、併進 main 才開工」）→ 照事實查：規格在哪一個資料夾、那個存檔在不在 main 上（`git merge-base --is-ancestor <存檔> main`）。還沒成 → 不開，講等什麼；前提就是這一次的收尾 → 待確認的兜底開卡排在第三步的最後一步。
+- **確認後才寫入 `--suggest`**：用 `agy-pipeline --suggest "標題" <<'EOF' … EOF`（要做什麼、決定寫在哪、前提、做完的樣子；超過三件只開三張並講「還有 N 件決定了、沒開卡」），並核對終端機確實印出「放上儀表板了」／`Put on the dashboard` 才回報完成（R2）。
 
 ## 回覆的樣子
 
@@ -200,9 +198,11 @@ agy-pipeline --cards
 <下一步就在這個對話的話：那一個問題（第三步）>
 
 白板上另外還有 <N> 個對話有事（其中 <M> 件等你決定）。
-任務草稿（有任務板、尚未寫檔，等你確認）：「<標題>」——決定寫在 <檔名>：「<原話>」
-開了卡：「<標題>」——決定寫在 <檔名>：「<原話>」
-沒開：「<標題>」已經有了（<已開始／還沒開始／你說不做了／任務板已有 <taskId>>）
+任務草稿（既有任務板、尚未寫檔，等你確認）：「<標題>」——決定寫在 <檔名>：「<原話>」
+初始任務板草稿（尚未建檔，擬建立主資料夾 .agents/pipeline-tasks.json，等你確認）：「<標題>」——決定寫在 <檔名>：「<原話>」
+待確認兜底建議卡（僅符唯二兜底條件且有 commit、尚未寫入 `--suggest`）：「<標題>」——決定寫在 <檔名>：「<原話>」
+純文字交辦草稿（非 git／0 commit 無法建板亦無法寫入 `--suggest`）：「<標題>」——<可複製的交辦內容>
+沒列：「<標題>」已經有了（<已開始／還沒開始／你說不做了／任務板已有 <taskId>>）
 ```
 
 English:
@@ -214,9 +214,11 @@ Why this one: level <n> in the order: "<the board's own words>"
 <if the next step is in this conversation: the one question (step three)>
 
 <N> other conversations on the board have things left (<M> of them your call).
-Task draft (task board mode, not written yet, waiting for your confirmation): "<title>" (decided in <file>: "<their words>")
-Raised a card: "<title>" (decided in <file>: "<their words>")
-Didn't raise: "<title>" already exists (<started / not started / you said you're not doing it / already on task board as <taskId>>)
+Task draft (existing task board, not written yet, waiting for your confirmation): "<title>" (decided in <file>: "<their words>")
+Initial task-board draft (not set up yet; proposing to create main folder .agents/pipeline-tasks.json, waiting for your confirmation): "<title>" (decided in <file>: "<their words>")
+Pending fallback --suggest card (only when one of the 2 fallback conditions holds with commits, not written yet): "<title>" (decided in <file>: "<their words>")
+Plain-text handoff (non-git / 0 commits; cannot set up task board or write --suggest): "<title>" — <copyable handoff text>
+Didn't add: "<title>" already exists (<started / not started / you said you're not doing it / already on task board as <taskId>>)
 ```
 
 ## 使用者回答之後
@@ -239,7 +241,7 @@ Didn't raise: "<title>" already exists (<started / not started / you said you're
 | 派工開新對話（經確認） | `agy-pipeline --wrap dispatch <taskId> "<原話>"`——只開 `可開工` 且主資料夾乾淨無其他活躍對話；省略 `environmentId` |
 | 清理已合併舊 worktree（經確認） | `agy-pipeline --wrap clean-worktree <path|branch> "<原話>"`——非強制移除並視情況安全 `git branch -d` |
 | 歸檔已結案對話（經確認） | `agy-pipeline --wrap archive <conversationId> "<原話>"`——只歸檔已按結案且無未存未併風險的對話 |
-| 開卡／任務草稿 | 無任務板專案照第四步開 `--suggest` 卡；有任務板專案只在確認後才依草稿寫入 `.agents/pipeline-tasks.json` |
+| 開卡／任務草稿 | 只在確認後才於 `mainRoot` 新建 `.agents/pipeline-tasks.json` 或寫入既有任務檔（若僅有 `.claude/pipeline-tasks.json`，預設沿用更新；明確確認遷移至 `.agents/pipeline-tasks.json` 時一併移除舊 `.claude/` 檔），寫完必重跑 `agy-pipeline --tasks` 核對解析成功（`0 commit` 帶 `spec` 者列於 `問不到／待釐清` 非壞檔）並提醒 `mainRoot` 若留有未 commit 變更；僅符第四步唯二兜底條件、確認非 `0 commit` 且經確認時才依第四步開 `--suggest` 卡並核對印出「放上儀表板了」／`Put on the dashboard` |
 
 - 每一步回報一行，照它印的講：「成了」「不用」「沒成」「沒做」「問不到」——**不准把沒成、問不到講成成了**（R2）。
 - **第一個不是「成了」「不用」的就停**：後面的寫「沒做（前一步沒成）」，照它印的原因問他怎麼辦。不換別的方法硬做。
@@ -250,6 +252,6 @@ Didn't raise: "<title>" already exists (<started / not started / you said you're
 
 ## 邊界
 
-- 不在 git 專案的資料夾裡：`--todo` 照跑（它看所有專案）；`--cards` 要在專案資料夾裡跑——跑不了就跳過第四步，講「這裡不是專案資料夾，查不到建議卡」。
+- 不在 git 專案的資料夾裡：`--todo` 照跑（它看所有專案）；`--tasks`、`--cards`、`--suggest` 都只能回報不是 git 專案（不會寫入紀錄），第四步照實告知「這裡不是 git 專案，無法建立任務板也無法寫入 `--suggest`」，改直接附上可複製純文字交辦。
 - `agy-pipeline` 印的是英文、使用者講中文（或反過來）：照它的**意思**走，回覆用使用者講的語言。
 - 專案自己也有叫「主任」之類的技能：使用者叫哪個就跑哪個，不要自作主張換。

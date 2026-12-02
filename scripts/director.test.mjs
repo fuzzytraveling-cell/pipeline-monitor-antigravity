@@ -488,4 +488,75 @@ section('軟整併 AC-3/AC-4：director 三路分路字樣與 --tasks 實印（�
   for (const r of [tasksRepo, twoRepo, emptyRepo, unsetRepo, brokenRepo, errRepo]) r.cleanup();
 }
 
+section('預設全面收斂任務板（default-suggestions-to-task-board AC-2/AC-3）：director 全段落對齊預設主資料夾任務板、未建檔主動提議、非 git／0 commit 與 mainRoot 安全定位', 'P2');
+{
+  const skill = readFileSync(join(ROOT, 'skills', 'director', 'SKILL.md'), 'utf8');
+  const statusSrc = readFileSync(join(ROOT, 'status.mjs'), 'utf8').replace(/\\'/g, '\'');
+  const todoSrc = readFileSync(join(ROOT, 'lib', 'todo.mjs'), 'utf8').replace(/\\'/g, '\'');
+  const reportSrc = readFileSync(join(ROOT, 'lib', 'cliReport.mjs'), 'utf8').replace(/\\'/g, '\'');
+  const cliSrc = `${statusSrc}\n${todoSrc}\n${reportSrc}`;
+
+  for (const token of [
+    '這裡看起來不是一個 git 專案',
+    'doesn\'t look like a git project',
+    '還沒有任何 commit',
+    'has no commits yet',
+    '紀錄裡找不到這個專案',
+    'isn\'t in the records',
+    '放上儀表板了',
+    'Put on the dashboard',
+  ]) {
+    check(`director 含 CLI 實印字樣「${token}」`, cliSrc.includes(token) && skill.includes(token), token);
+  }
+
+  for (const token of [
+    '預設一律改開在主資料夾 .agents/pipeline-tasks.json',
+    'defaults to the main folder\'s .agents/pipeline-tasks.json',
+    'git worktree list --porcelain',
+    'dirname(real(resolve(cwd, commonDir)))',
+    '.claude/pipeline-tasks.json',
+    '一併移除舊 `.claude/` 檔',
+    '同步檢查當前 worktree 與 `mainRoot` 兩邊的未完成規格資料夾',
+    'git rev-parse --verify -q HEAD',
+    '唯二允許退回輕量 `--suggest` 兜底的情況',
+    '初始任務板草稿（尚未建檔，擬建立主資料夾 .agents/pipeline-tasks.json，等你確認）',
+    'Initial task-board draft (not set up yet; proposing to create main folder .agents/pipeline-tasks.json, waiting for your confirmation)',
+    '待確認兜底建議卡',
+    '純文字交辦草稿',
+    'Plain-text handoff',
+    '問不到／待釐清',
+    '絕不偷改當前 worktree 副本',
+  ]) {
+    check(`director 技能全段落含「${token}」`, skill.includes(token), token);
+  }
+}
+
+section('預設全面收斂任務板（default-suggestions-to-task-board AC-4）：director 不再殘留舊預設 --suggest 退化句（成對正反例驗證）', 'P4');
+{
+  const skill = readFileSync(join(ROOT, 'skills', 'director', 'SKILL.md'), 'utf8');
+  const LEGACY_DIRECTOR_TOKENS = [
+    '無任務板才用 agy-pipeline --suggest 開建議卡',
+    'using agy-pipeline --suggest only without a task board',
+    '走下面原輕量 `--suggest` 兜底流程',
+    '無任務板專案開卡排最後',
+    '無任務板專案照第四步開 --suggest 卡',
+    '任務草稿（有任務板、尚未寫檔，等你確認）',
+    'Task draft (task board mode, not written yet, waiting for your confirmation)',
+    '開了卡：「<標題>」',
+    'Raised a card: "<title>"',
+    '跑不了就跳過第四步',
+  ];
+  const hasLegacyDirectorDefault = (txt) => LEGACY_DIRECTOR_TOKENS.some((tok) => txt.includes(tok));
+
+  // P4 成對正反例：必抓舊退化句、必放過合法兜底說明中的 --suggest
+  check('P4 反向驗證：director 舊預設退化句必抓到', hasLegacyDirectorDefault('無任務板才用 agy-pipeline --suggest 開建議卡'));
+  check('P4 正向驗證：director 合法兜底條件說明中的 --suggest 必放過', !hasLegacyDirectorDefault('僅明確指定 --suggest 或無法寫入主資料夾（且有 commit）才退回 --suggest'));
+
+  for (const tok of LEGACY_DIRECTOR_TOKENS) {
+    check(`director 不再殘留「${tok}」`, !skill.includes(tok), tok);
+  }
+  check('director 仍保留合法兜底與 --suggest 契約字樣',
+    skill.includes('agy-pipeline --suggest') && skill.includes('不跑 `agy-pipeline --suggest`'));
+}
+
 process.exit(summary());
