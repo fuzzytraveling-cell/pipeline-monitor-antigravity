@@ -210,6 +210,11 @@
   --color-brief-stripe-a: #ff5c6c;
   --color-brief-stripe-b: #141925;
 
+  /* 白天手繪細框／按鈕預設成對變數（夜間沿用夜空邊線色票） */
+  --color-sketch-border: #25334d;
+  --color-sketch-border-strong: #3a4f75;
+  --color-btn-border: #3a4f75;
+
   /* 字：一般的句子用系統的無襯線字（中文是蘋方）；指令、檔名、數字照舊等寬 */
   --font-body: -apple-system, BlinkMacSystemFont, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif;
 }
@@ -277,4 +282,14 @@
   --color-brief-pill-bg: #f1ede9;
   --color-brief-stripe-a: #dc4a3d;
   --color-brief-stripe-b: #fffdfa;
+
+  /* 白天手繪風格統一（風格 A・清新微手繪・無粗邊，規格：day-handdrawn-theme-unify） */
+  --color-sketch-border: #aba39b;
+  --color-sketch-border-strong: #8d857d;
+  --color-btn-border: #4e4d4d;
+  --radius-board-day: 12px 16px 13px 15px / 15px 12px 16px 13px;
+  --radius-card-day: 10px 13px 11px 14px / 14px 10px 13px 11px;
+  --shadow-board-day: 0 1px 1px rgba(36, 36, 36, 0.06), 0 10px 20px -12px rgba(36, 36, 36, 0.28);
+  --shadow-btn-day: 1.5px 1.5px 0 rgba(36, 36, 36, 0.18);
+  --shadow-pill-day: 0 1px 0 rgba(36, 36, 36, 0.06);
 }

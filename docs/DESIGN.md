@@ -301,3 +301,13 @@ Antigravity 專用版（4320）自這一天起將上面的「白天工地風」�
   - **紫（`--color-lilac-ink`，白天薰衣草紫／夜間電紫）**：晨報 `cards`（可開工待辦）＝ 任務板 `ready`（可開工），不搶用黃色。
   - **灰（`--color-marker-gray`，夜間靜止不發光）**：白板「看不到」＝ 晨報 `unknown`（問不到與看不全）＝ 任務板 `unknown`／`blocked`／`archived`（頂部 `.tboard-pill` 維持素灰）。
 - **日夜雙風格延伸**：新增 `--color-brief-*` 雙主題色票成對定義於 `ui設計規格/variables.css`（`:root` 夜間藍圖 HUD 暗面分區卡、`:root[data-theme="day"]` 白天暖白紙卡馬克筆色條）；`ui/ui.css` 僅沿用白名單內 `--ink` 與全域色票，零硬編碼色碼與零綠色背書。
+
+## 白天工班全站手繪風格統一（2026-12-02 起，規格：`day-handdrawn-theme-unify`）
+
+- **風格 A（清新微手繪・無粗邊）**：白天模式（`[data-theme="day"]`）統一以四種實體紙物載體呈現——**工程方格看板紙**（首頁 `.brief-card`、案件頁 `Overview` 與 `.tboard-col`、對話頁 `.ctx-card`）、**水彩便利貼**（對話頁四張便條紙、案件卡、晨報項目卡 `.brief-item-card`、任務卡 `.tcard`）、**鋁框手繪馬克筆白板**（`.wb`），以及**筆記本便條列＆印章按鈕**（`.acard`、`.srow`、`button.copy`、`.mini-btn`、`.theme-seg`）。
+- **無粗左邊線與 5 色語意辨識**：白天模式拿掉圓角卡片上的粗左邊線與索引標籤粗底邊（避免圓角轉角彎成粗條），改為四邊等寬 `1.25px` 暖灰細框、柔和 5 色水彩洗染、工程方格與標籤／ID 旁實心語意小圓點；有緊急警示時外框與對應卡頂端換成珊瑚白斜紋警戒膠帶；任務板欄頭（`.tboard-chead`）使用純水平 `2.5px` 馬克筆底線配手圈計數，空欄採淡鉛筆虛線空框；頂列選擇器限縮為 `body > header`，修正 `<header class="tboard-chead">` 被誤套頂列樣式的問題。夜間工班風視覺維持不變，全站繼續零硬編碼色碼與零綠色狀態背書（`P10`）。
+
+## 夜間工班全站毛玻璃霓虹統一與呼吸燈（2026-12-02 起，規格：`night-frosted-neon-unify`）
+
+- **全站毛玻璃藍圖看板與霓虹招牌統一**：夜間模式（預設 `:root`）將首頁「工地晨報」（`.brief-card`、`.brief-tile`、`.brief-item-card`）、案件列表（`.pcard`）、`Overview`（`.ov`）、案件頁「誠實任務板」（`.tboard-pill`、`.tboard-col`、`.tcard`）、對話記憶量表（`.ctx-card`）、四張工作卡（`.stat`）與五關卡（`.acard`）統一為「還差什麼」（`.wb`／`.wb-task`）的深藍炭毛玻璃藍圖底板、斜紋玻璃細紋與左側垂直霓虹燈管語言。
+- **平滑呼吸燈取代急促閃爍**：移除原本 `sign-flicker`／`sign-bar-flicker`／`wf-tube-glow` 的驟暗閃爍，統一改為 `4.8s ease-in-out` 平滑呼吸發光（`sign-breathe`／`sign-bar-breathe`，並以 `--t` 負延遲與錯開相位 `--sign-ph` 同步節奏、不暗示誰在忙）；灰／未知（`unknown`）／鎖定（`blocked`）／已歸檔（`.tboard-arch .tcard`）及空項目（`data-empty="1"`）維持靜止不亮燈不呼吸；全部呼吸選擇器納入 `@media (prefers-reduced-motion: reduce)`；白天模式透過 `[data-theme="day"]` 顯式清除 `backdrop-filter`、`animation` 與頂部膠帶（`::before`）座標，互不干擾且零硬編碼色碼、零綠色背書（`P10`）。

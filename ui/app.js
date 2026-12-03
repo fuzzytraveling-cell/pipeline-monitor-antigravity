@@ -1416,7 +1416,10 @@ function taskBoardBlock(p) {
     </article>`;
   };
   const pills = ['blocked', 'ready', 'spec-waiting', 'in-progress', 'wrap-up', 'archived', ...((counts.unknown ?? 0) > 0 ? ['unknown'] : [])]
-    .map((k) => `<span class="tboard-pill" data-col="${esc(k)}">${esc(colNames[k])}: ${Number(counts[k] ?? 0)}</span>`)
+    .map((k) => {
+      const n = Number(counts[k] ?? 0);
+      return `<span class="tboard-pill" data-col="${esc(k)}"${n === 0 ? ' data-empty="1"' : ''}>${esc(colNames[k])}: ${n}</span>`;
+    })
     .join('');
   const grid = activeKeys.map((k) => {
     const list = cols[k] ?? [];

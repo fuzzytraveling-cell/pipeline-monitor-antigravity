@@ -319,22 +319,65 @@ section('CSS 單一來源、零硬編碼色碼、零綠色狀態、減少動態�
     briefVars.length >= 10 && briefVars.every((v) => dayBlock.includes(`${v}:`)), briefVars.join(','));
   const briefCss = cleanUi.match(/\.brief-[^{]*\{[^}]*\}/g)?.join('\n') ?? '';
   const tcardCss = cleanUi.match(/\.tcard[^{]*\{[^}]*\}/g)?.join('\n') ?? '';
-  check('.brief-* 與 .tcard 樣式絕不使用薄荷綠（--color-agent-c / --color-mint，P10）',
-    !/--color-agent-c|--color-mint/.test(`${briefCss}\n${tcardCss}`), `${briefCss}\n${tcardCss}`);
+  const tboardCss = cleanUi.match(/\.tboard-[^{]*\{[^}]*\}/g)?.join('\n') ?? '';
+  check('.brief-*、.tboard-* 與 .tcard 樣式絕不使用薄荷綠（--color-agent-c / --color-mint，P10）',
+    !/--color-agent-c|--color-mint/.test(`${briefCss}\n${tboardCss}\n${tcardCss}`), `${briefCss}\n${tboardCss}\n${tcardCss}`);
   check('全站 5 色語意統一：晨報 cards 改用 --color-lilac-ink 且禁用 --color-marker-yellow；closeable 用 --color-marker-yellow',
     /\.brief-badge\[data-k="cards"\][^{]*\{[^}]*--color-lilac-ink/.test(cleanUi)
     && /\.brief-zone\[data-k="cards"\][^{]*\{[^}]*--color-lilac-ink/.test(cleanUi)
     && !/\.brief-(?:badge|tile|zone|group)\[data-k="cards"\][^{]*\{[^}]*--color-marker-yellow/.test(cleanUi)
     && /\.brief-zone\[data-k="closeable"\][^{]*\{[^}]*--color-marker-yellow/.test(cleanUi)
     && /\.brief-tile\[data-k="closeable"\][^{]*\{[^}]*--color-marker-yellow/.test(cleanUi));
-  check('全站 5 色語意統一：誠實任務板 .tcard 邊色對齊白板（ready 紫／spec-waiting 紅／in-progress 藍／wrap-up 黃）且白天保留 border-left-color: var(--ink)',
+  check('全站 5 色語意統一：誠實任務板 .tcard 邊色對齊白板（ready 紫／spec-waiting 紅／in-progress 藍／wrap-up 黃）且白天採四邊細框＋水彩洗染（無粗左邊）',
     /\.tcard\[data-col="ready"\]\s*\{[^}]*--ink:\s*var\(--color-lilac-ink\)/.test(cleanUi)
     && /\.tcard\[data-col="spec-waiting"\]\s*\{[^}]*--ink:\s*var\(--color-marker-red\)/.test(cleanUi)
     && /\.tcard\[data-col="in-progress"\]\s*\{[^}]*--ink:\s*var\(--color-marker-blue\)/.test(cleanUi)
     && /\.tcard\[data-col="wrap-up"\]\s*\{[^}]*--ink:\s*var\(--color-marker-yellow\)/.test(cleanUi)
     && !/\.tcard\[data-col="spec-waiting"\]\s*\{[^}]*--color-marker-yellow/.test(cleanUi)
     && !/\.tcard\[data-col="wrap-up"\]\s*\{[^}]*--color-marker-red/.test(cleanUi)
-    && /\[data-theme="day"\]\s+\.tcard\s*\{[^}]*border-left-color:\s*var\(--ink\)/.test(cleanUi));
+    && /\[data-theme="day"\]\s+\.tcard\s*\{[^}]*border:\s*1\.25px\s+solid\s+color-mix\([^}]*var\(--ink\)/.test(cleanUi)
+    && !/\[data-theme="day"\]\s+\.tcard\s*\{[^}]*border-left(?:-color)?\s*:/.test(cleanUi));
+
+  // 白天手繪風格統一（規格：day-handdrawn-theme-unify）
+  check('頂列選擇器限縮為 body > header，不污染誠實任務板 .tboard-chead',
+    /(?:^|\n)\s*body\s*>\s*header\s*\{/.test(cleanUi)
+    && /\[data-theme="day"\]\s+body\s*>\s*header\s*\{/.test(cleanUi)
+    && !/(?:^|\n)\s*(?:\[data-theme="day"\]\s+)?header\s*\{/.test(cleanUi));
+  check('白天 .brief-card、.tboard-col 與 .ctx-card 具備工程方格底紋（--color-grid）與頂端紙膠帶（--color-tape）',
+    ['.brief-card', '.tboard-col', '.ctx-card'].every((sel) =>
+      new RegExp(`\\[data-theme="day"\\]\\s+\\${sel}\\s*\\{[^}]*var\\(--color-grid\\)`).test(cleanUi)
+      && new RegExp(`\\[data-theme="day"\\]\\s+\\${sel}(?:,|::before|::after)[^{]*\\{[^}]*var\\(--color-tape\\)`).test(cleanUi)
+    ));
+  check('白天 .brief-zone 設為 overflow: visible 以免裁切便簽頂端迷你膠帶',
+    /\[data-theme="day"\]\s+\.brief-zone\s*\{[^}]*overflow:\s*visible\s*;/.test(cleanUi));
+
+  // 夜間毛玻璃霓虹統一與呼吸燈（規格：night-frosted-neon-unify）
+  check('夜間招牌與燈管改為平滑呼吸燈（sign-breathe / sign-bar-breathe），移除急促閃爍（sign-flicker）',
+    /@keyframes\s+sign-breathe\b/.test(cleanUi)
+    && /@keyframes\s+sign-bar-breathe\b/.test(cleanUi)
+    && !/@keyframes\s+sign-(?:bar-)?flicker\b/.test(cleanUi)
+    && !/\bsign-(?:bar-)?flicker\b/.test(cleanUi));
+  check('夜間 .brief-card、.tboard-col 與 .ctx-card 具備毛玻璃（backdrop-filter）與電青藍圖格線（--color-grid）',
+    ['.brief-card', '.tboard-col', '.ctx-card'].every((sel) =>
+      new RegExp(`(?:^|\\n)\\s*\\${sel}\\s*\\{[^}]*backdrop-filter:\\s*blur\\(`).test(cleanUi)
+      && new RegExp(`(?:^|\\n)\\s*\\${sel}\\s*\\{[^}]*var\\(--color-grid\\)`).test(cleanUi)
+    ));
+  check('夜間 .brief-item-card、.tcard 與 .acard[data-here="1"] 採 sign-breathe 呼吸燈，且未知／已歸檔／灰招牌維持靜止（animation: none）',
+    /\.brief-item-card:is\([^)]+\)\s*\{[^}]*animation:\s*sign-breathe\b/.test(cleanUi)
+    && /\.tcard:is\([^)]+\)\s*\{[^}]*animation:\s*sign-breathe\b/.test(cleanUi)
+    && /\.acard\[data-here="1"\]\s*\{[^}]*animation:\s*sign-breathe\b/.test(cleanUi)
+    && /\.brief-item-card\[data-item-k="unknown"\]\s*\{[^}]*animation:\s*none\s*;/.test(cleanUi)
+    && /\.tboard-arch\s+\.tcard\s*\{[^}]*animation:\s*none\s*;/.test(cleanUi)
+    && /\.wb-task\[data-ink="gray"\]\s*\{[^}]*animation:\s*none\s*;/.test(cleanUi));
+  check('白天模式顯式隔離夜間毛玻璃、呼吸動畫與頂部膠帶定位（不漏進 [data-theme="day"]）',
+    ['.brief-card', '.tboard-col', '.ctx-card', '.brief-item-card', '.tcard', '.acard[data-here="1"]'].every((sel) =>
+      new RegExp(`\\[data-theme="day"\\]\\s+${sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\{[^}]*backdrop-filter:\\s*none\\s*;`).test(cleanUi)
+    )
+    && ['\\.brief-item-card', '\\.tcard', '\\.acard\\[data-here="1"\\]'].every((sel) =>
+      new RegExp(`\\[data-theme="day"\\]\\s+${sel}\\s*\\{[^}]*animation:\\s*none\\s*;`).test(cleanUi)
+    )
+    && /\[data-theme="day"\]\s+\.brief-item-card::before\s*\{[^}]*bottom:\s*auto\s*;/.test(cleanUi)
+    && /\[data-theme="day"\]\s+\.tcard::before\s*\{[^}]*bottom:\s*auto\s*;/.test(cleanUi));
 
   const keyframes = [...cleanUi.matchAll(/@keyframes\s+([a-z0-9-]+)/gi)].map((m) => m[1]);
   const reduceCss = [...cleanUi.matchAll(/@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{([\s\S]*?\n\})/g)].map((m) => m[1]).join('\n');

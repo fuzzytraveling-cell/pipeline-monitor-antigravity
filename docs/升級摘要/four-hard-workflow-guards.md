@@ -116,5 +116,5 @@
 - **測試驗證**：執行 `node scripts/verify.test.mjs`（222/222）、`npm test`（41/41 支測試檔檢查全綠，真實 `~/.pipeline-monitor-agy/` 與 `~/.pipeline-monitor/` 零殘留）及 `npm run test:clean`（`2ddf6fd`，40/40 支測試檔檢查全綠）。
 - **階段 C（打掃，`--report C ok`）**：檢查本輪 11 個非測試檔（5 支測試檔維持唯讀），安全刪除 2 項死碼（`lib/checklist.mjs` 未使用之 `plural` import，與 `lib/lang.mjs` 零呼叫點之 `WALK_TAG_PREFIX_RE`／`stripWalkSourceTag`），另留 1 條建議；刪除後重跑 `npm test`（41/41 支測試檔檢查全綠）。
 - **階段 D 第 1 輪（魔鬼教官，`--report D ok`）**：依 T1 由本對話檢視 `git diff 2ddf6fd` 全部 16 個改動／新增檔，對照 `docs/FAILURE-PATTERNS.md`（P1–P13）、R1–R3 與反例測試覆蓋必查，未對到已知死法。
-- **結案升版與歸檔（2026-12-02）**：依已讀外掛技能重新以新版 `node status.mjs --report A ok` 驗證規格結構放行後，將 [package.json](../../package.json) 與危險清單檔 [plugin.json](../../plugin.json) 升版至 `0.24.0`（觸發 `force_ask` 經使用者核准），規格自 `docs/進行中/` 搬移歸檔至 `docs/升級摘要/four-hard-workflow-guards.md` 並更新 [AGENTS.md](../../AGENTS.md) 索引，接續依 T2 補齊階段 C 打掃、全套測試驗證與 1 名獨立唯讀子 agent 階段 D 魔鬼教官審查（commit／合併 `main`／重啟儀表板與是否做 E 畫面走查交由使用者拍板）。
-- 上線版本：v0.24.0
+- **結案升版與歸檔（2026-12-02）**：依已讀外掛技能重新以新版 `node status.mjs --report A ok` 驗證規格結構放行後，將 [package.json](../../package.json) 與危險清單檔 [plugin.json](../../plugin.json) 升版至 `0.24.0`（觸發 `force_ask` 經使用者核准），規格自 `docs/進行中/` 搬移歸檔至 `docs/升級摘要/four-hard-workflow-guards.md` 並更新 [AGENTS.md](../../AGENTS.md) 索引，並完成階段 C 打掃與 1 名獨立唯讀子 agent T2 階段 D 魔鬼教官審查（沒對到已知死法）。後因主線 `main`（`8f3b003`）先行上線 `v0.24.0`／`v0.25.0`，併入 `main` 時將結案版本號同步調整為 `0.26.0`（觸發 `force_ask` 經使用者核准）。
+- 上線版本：v0.26.0
