@@ -1892,6 +1892,7 @@ a.ext { color: var(--color-neon-cyan); }
 /* ───────── 案件頁誠實任務板（規格：honest-task-board-director-dispatch AC-2、night-frosted-neon-unify） ───────── */
 .tboard-summary { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 10px 0 14px; }
 .tboard-total { font-size: var(--text-caption); font-weight: var(--font-weight-medium); color: var(--color-text-primary); margin-right: 4px; }
+.tboard-unlisted-total { font-size: var(--text-caption); color: var(--color-text-secondary); margin-right: 4px; }
 .tboard-pill {
   --ink: var(--color-marker-gray);
   display: inline-flex; align-items: center; gap: 6px;
@@ -2011,6 +2012,17 @@ a.ext { color: var(--color-neon-cyan); }
   font-size: var(--text-caption); padding: 1px 8px; border-radius: var(--radius-full);
   background: color-mix(in srgb, var(--color-night-border) 50%, transparent); color: var(--color-text-secondary);
 }
+.tcard[data-unlisted="1"] { border-style: dashed; }
+.tcard-badge {
+  font-size: var(--text-caption); padding: 1px 8px; border-radius: var(--radius-full);
+  border: 1px dashed color-mix(in srgb, var(--ink) 65%, var(--color-night-border));
+  background: color-mix(in srgb, var(--color-night-surface) 70%, transparent);
+  color: var(--color-text-primary);
+}
+.tcard-badge-closed {
+  border-color: color-mix(in srgb, var(--color-neon-amber) 65%, var(--color-night-border));
+  color: var(--color-neon-amber);
+}
 .tcard-title { font-size: var(--text-body-sm); font-weight: var(--font-weight-medium); color: var(--color-text-primary); }
 .tcard:is([data-col="ready"], [data-col="spec-waiting"], [data-col="in-progress"], [data-col="wrap-up"]) .tcard-title {
   text-shadow: 0 0 10px color-mix(in srgb, var(--ink) 45%, transparent);
@@ -2058,6 +2070,7 @@ a.ext { color: var(--color-neon-cyan); }
 [data-theme="day"] .tcard-id,
 [data-theme="day"] .tcard-title,
 [data-theme="day"] .tboard-subhead { color: var(--color-off-black); text-shadow: none; }
+[data-theme="day"] .tboard-unlisted-total { color: var(--color-graphite); }
 [data-theme="day"] .tboard-legacy { border-top-color: var(--color-ash); }
 [data-theme="day"] .tb-fallback-note { color: var(--color-graphite); }
 [data-theme="day"] .tboard-grid { gap: 18px 14px; padding-top: 10px; }
@@ -2135,6 +2148,16 @@ a.ext { color: var(--color-neon-cyan); }
 [data-theme="day"] .tcard-epic,
 [data-theme="day"] .tcard-spec {
   border: 1px dashed var(--color-sketch-border-strong); background: var(--color-paper); color: var(--color-graphite);
+}
+[data-theme="day"] .tcard[data-unlisted="1"] { border-style: dashed; }
+[data-theme="day"] .tcard-badge {
+  border: 1px dashed color-mix(in srgb, var(--ink) 58%, var(--color-sketch-border-strong));
+  background: var(--color-paper);
+  color: var(--color-off-black);
+}
+[data-theme="day"] .tcard-badge-closed {
+  border-color: color-mix(in srgb, var(--color-crimson) 55%, var(--color-sketch-border-strong));
+  color: var(--color-crimson);
 }
 [data-theme="day"] .tboard-arch .tcard {
   opacity: .85;

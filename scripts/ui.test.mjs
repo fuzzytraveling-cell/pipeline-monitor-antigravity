@@ -595,7 +595,7 @@ section('還原點那一行照實講:有沒 commit 的才說會丟掉幾個、�
   const bannerOf = (latest) => (banner ? new Function('latest', `const zhEn = (zh) => zh; const many = (n, one, more = one + 's') => n + ' ' + (n === 1 ? one : more);\n${banner}; return oldServerBanner();`)(latest) : '');
   check('從 ui/app.js 拿得出 oldServerBanner', !!banner);
   check('上一版的服務(有 sharedLines、沒有 stampHelp)→ 最上面講服務還在跑舊的程式', /--serve-restart/.test(bannerOf({ projects: [], sharedLines: {} })));
-  check('這一版的服務 → 不講', bannerOf({ projects: [], sharedLines: {}, stampHelp: STAMP_HELP, todo: { projects: [] }, guardSupport: true, precheckSupport: true, escalateSupport: true, conflictSupport: true, brief: { clear: true, groups: [], zones: [] }, briefVisualSupport: true, contextScaleSupport: true, contextGaugeSupport: true, taskBoardSupport: true, taskEntryMergeSupport: true }) === '');
+  check('這一版的服務 → 不講', bannerOf({ projects: [], sharedLines: {}, stampHelp: STAMP_HELP, todo: { projects: [] }, guardSupport: true, precheckSupport: true, escalateSupport: true, conflictSupport: true, brief: { clear: true, groups: [], zones: [] }, briefVisualSupport: true, contextScaleSupport: true, contextGaugeSupport: true, taskBoardSupport: true, taskEntryMergeSupport: true, taskUnlistedSupport: true }) === '');
 }
 
 section('舊的服務認得出來:「還差什麼」那一版以前的服務(有 stampHelp、沒有 todo)要重啟那一句講不出來 → 每一頁最上面講服務還在跑舊的程式(規格:還差什麼總表 AC-7,魔鬼教官第二輪)', 'P2');
@@ -625,7 +625,9 @@ section('舊的服務認得出來:「還差什麼」那一版以前的服務(有
     /--serve-restart/.test(bannerOf({ projects: [], sharedLines: {}, stampHelp: STAMP_HELP, todo: { projects: [] }, guardSupport: true, precheckSupport: true, escalateSupport: true, conflictSupport: true, brief: { clear: true, groups: [] }, contextScaleSupport: true, taskBoardSupport: true, taskEntryMergeSupport: true })));
   check('必抓:有 contextGaugeSupport 但沒有 briefVisualSupport（v0.19 舊服務）→ 每一頁最上面講服務還在跑舊的程式',
     /--serve-restart/.test(bannerOf({ projects: [], sharedLines: {}, stampHelp: STAMP_HELP, todo: { projects: [] }, guardSupport: true, precheckSupport: true, escalateSupport: true, conflictSupport: true, brief: { clear: true, groups: [] }, contextScaleSupport: true, contextGaugeSupport: true, taskBoardSupport: true, taskEntryMergeSupport: true })));
-  check('必放:有全部旗標含 briefVisualSupport → 不講', bannerOf({ projects: [], sharedLines: {}, stampHelp: STAMP_HELP, todo: { projects: [] }, guardSupport: true, precheckSupport: true, escalateSupport: true, conflictSupport: true, brief: { clear: true, groups: [], zones: [] }, briefVisualSupport: true, contextScaleSupport: true, contextGaugeSupport: true, taskBoardSupport: true, taskEntryMergeSupport: true }) === '');
+  check('必抓:有 briefVisualSupport 但沒有 taskUnlistedSupport（v0.26 舊服務）→ 每一頁最上面講服務還在跑舊的程式',
+    /--serve-restart/.test(bannerOf({ projects: [], sharedLines: {}, stampHelp: STAMP_HELP, todo: { projects: [] }, guardSupport: true, precheckSupport: true, escalateSupport: true, conflictSupport: true, brief: { clear: true, groups: [], zones: [] }, briefVisualSupport: true, contextScaleSupport: true, contextGaugeSupport: true, taskBoardSupport: true, taskEntryMergeSupport: true })));
+  check('必放:有全部旗標含 taskUnlistedSupport → 不講', bannerOf({ projects: [], sharedLines: {}, stampHelp: STAMP_HELP, todo: { projects: [] }, guardSupport: true, precheckSupport: true, escalateSupport: true, conflictSupport: true, brief: { clear: true, groups: [], zones: [] }, briefVisualSupport: true, contextScaleSupport: true, contextGaugeSupport: true, taskBoardSupport: true, taskEntryMergeSupport: true, taskUnlistedSupport: true }) === '');
 }
 
 section('案件頁「誠實任務板」（taskBoardBlock）與三態任務入口整併（AC-1/AC-2）：舊服務降級、empty 不早退吞卡、無 % 與無綠燈背書', 'P10');
@@ -658,6 +660,16 @@ section('案件頁「誠實任務板」（taskBoardBlock）與三態任務入口
   check('v0.15.0 舊服務缺 taskEntryMergeSupport → taskBoardBlock 顯示 OLD_LINE 且不自行反推模式',
     v15Res.tb.includes('服務還在跑舊的程式') && v15Res.page.includes('建議新增的對話') && v15Res.page.includes('舊服務不能被收起來的卡'), v15Res.tb);
 
+  // v0.26 舊服務：有 taskBoardSupport 與 taskEntryMergeSupport 但缺 taskUnlistedSupport → 區塊報 OLD_LINE 且 projectPage 不吞掉建議卡（預審 #1）
+  const v26Project = {
+    name: 'p',
+    suggestions: [sgCard({ id: 'open-v26', title: 'v0.26 舊服務不能被吞掉的卡' })],
+    taskBoard: { state: 'ok', entryMode: 'task-board', total: 0, counts: {}, columns: { blocked: [], ready: [], 'spec-waiting': [], 'in-progress': [], 'wrap-up': [], archived: [], unknown: [] } },
+  };
+  const v26Res = drawWith({ projects: [v26Project], taskBoardSupport: true, taskEntryMergeSupport: true }, v26Project);
+  check('v0.26 舊服務缺 taskUnlistedSupport → taskBoardBlock 顯示 OLD_LINE 且保留建議卡',
+    v26Res.tb.includes('服務還在跑舊的程式') && v26Res.page.includes('建議新增的對話') && v26Res.page.includes('v0.26 舊服務不能被吞掉的卡'), v26Res.page);
+
   // task-board 模式下 0 未開始、0 歷史卡：預設收折單行折疊列、不畫獨立「建議新增的對話」區塊
   const okTb = (o = {}) => ({
     state: 'ok', entryMode: 'task-board', total: 2, ignoredManualFields: true,
@@ -672,7 +684,7 @@ section('案件頁「誠實任務板」（taskBoardBlock）與三態任務入口
     ...o,
   });
   const pClean = { name: 'p', suggestions: [], incomingSuggestions: [], taskBoard: okTb() };
-  const tbRes = drawWith({ projects: [pClean], retainDays: 90, taskBoardSupport: true, taskEntryMergeSupport: true }, pClean);
+  const tbRes = drawWith({ projects: [pClean], retainDays: 90, taskBoardSupport: true, taskEntryMergeSupport: true, taskUnlistedSupport: true }, pClean);
   check('任務板畫出 6 欄數量、忽略手寫狀態註記、無 % 百分比、無綠燈或 ✅',
     tbRes.tb.includes('共 2 項') && tbRes.tb.includes('data-copy="run T2"') && tbRes.tb.includes('已忽略任務清單內的手寫狀態')
     && !tbRes.tb.includes('%') && !/[✅✓]/.test(tbRes.tb), tbRes.tb);
@@ -687,8 +699,8 @@ section('案件頁「誠實任務板」（taskBoardBlock）與三態任務入口
     incomingSuggestions: [],
     taskBoard: okTb(),
   };
-  const histClosed = drawWith({ projects: [pHist], retainDays: 90, taskBoardSupport: true, taskEntryMergeSupport: true }, pHist);
-  const histOpened = drawWith({ projects: [pHist], retainDays: 90, taskBoardSupport: true, taskEntryMergeSupport: true }, pHist, (k, d) => (k === 'sg-hist|p' ? true : d));
+  const histClosed = drawWith({ projects: [pHist], retainDays: 90, taskBoardSupport: true, taskEntryMergeSupport: true, taskUnlistedSupport: true }, pHist);
+  const histOpened = drawWith({ projects: [pHist], retainDays: 90, taskBoardSupport: true, taskEntryMergeSupport: true, taskUnlistedSupport: true }, pHist, (k, d) => (k === 'sg-hist|p' ? true : d));
   check('0 未開始但有 2 張歷史卡 → 預設收折列顯示真實分類張數且展開保留全部舊卡',
     histClosed.page.includes('歷史建議卡（--suggest）：目前 0 張未開始 · 已收起 2 張（已開始 1、你說不做了 1）')
     && !histClosed.page.includes('data-fold="sg-hist|p" open')
@@ -702,7 +714,7 @@ section('案件頁「誠實任務板」（taskBoardBlock）與三態任務入口
     incomingSuggestions: [{ project: 'q', name: 'Q', count: 1 }],
     taskBoard: okTb(),
   };
-  const openRes = drawWith({ projects: [pOpen], retainDays: 90, taskBoardSupport: true, taskEntryMergeSupport: true }, pOpen);
+  const openRes = drawWith({ projects: [pOpen], retainDays: 90, taskBoardSupport: true, taskEntryMergeSupport: true, taskUnlistedSupport: true }, pOpen);
   check('仍有未開始卡或他專案待開卡 → 直接展開待清理子區、含 data-dismiss 與保留期誠實說明',
     openRes.page.includes('待清理建議卡（--suggest）') && openRes.page.includes('待清理卡')
     && openRes.page.includes('data-dismiss="o1"') && openRes.page.includes('保留期限（90 天）')
@@ -713,11 +725,69 @@ section('案件頁「誠實任務板」（taskBoardBlock）與三態任務入口
     name: 'p',
     suggestions: [sgCard({ id: 'oe', title: '空任務板也要看得到的舊卡' })],
     incomingSuggestions: [],
-    taskBoard: { state: 'empty', entryMode: 'task-board', note: '任務清單裡目前沒有任何任務（tasks 為空）。', total: 0, counts: {}, columns: {}, errors: [] },
+    taskBoard: { state: 'empty', entryMode: 'task-board', note: '任務清單裡目前沒有任何任務（tasks 為空）。', total: 0, unlistedCount: 0, counts: {}, columns: {}, errors: [] },
   };
-  const emptyRes = drawWith({ projects: [pEmpty], retainDays: 90, taskBoardSupport: true, taskEntryMergeSupport: true }, pEmpty);
+  const emptyRes = drawWith({ projects: [pEmpty], retainDays: 90, taskBoardSupport: true, taskEntryMergeSupport: true, taskUnlistedSupport: true }, pEmpty);
   check('empty 任務板不早退吞掉底部待清理建議卡（預審 #4）',
     emptyRes.page.includes('任務清單裡目前沒有任何任務') && emptyRes.page.includes('待清理建議卡（--suggest）') && emptyRes.page.includes('空任務板也要看得到的舊卡'), emptyRes.page);
+
+  // empty 任務板但有未入表活對話：保留 empty note、畫出欄位與未入表卡片且仍保留底部建議卡
+  const pEmptyUnlisted = {
+    name: 'p',
+    suggestions: [sgCard({ id: 'oeu', title: 'empty+unlisted 底部舊卡' })],
+    incomingSuggestions: [],
+    taskBoard: {
+      state: 'empty', entryMode: 'task-board', note: '任務清單裡目前沒有任何任務（tasks 為空）。',
+      total: 0, unlistedCount: 1,
+      counts: { blocked: 0, ready: 0, 'spec-waiting': 0, 'in-progress': 1, 'wrap-up': 0, archived: 0, unknown: 0 },
+      columns: {
+        blocked: [], ready: [], 'spec-waiting': [],
+        'in-progress': [{ id: null, unlisted: true, closedState: null, title: '直接開工對話', column: 'in-progress', reason: '進行中對話（尚未寫規格或改動檔案）', warnings: [], sessionId: 's-eu', canCopy: false }],
+        'wrap-up': [], archived: [], unknown: [],
+      },
+      errors: [],
+    },
+  };
+  const emptyUnlistedRes = drawWith({ projects: [pEmptyUnlisted], retainDays: 90, taskBoardSupport: true, taskEntryMergeSupport: true, taskUnlistedSupport: true }, pEmptyUnlisted);
+  check('empty 有未入表活對話 → 保留空清單說明、畫出未入表卡片（data-unlisted="1"）與底部建議卡',
+    emptyUnlistedRes.page.includes('任務清單裡目前沒有任何任務')
+    && emptyUnlistedRes.page.includes('任務表 0 項')
+    && emptyUnlistedRes.page.includes('未入表活對話 1 個')
+    && emptyUnlistedRes.page.includes('data-unlisted="1"')
+    && emptyUnlistedRes.page.includes('未入表對話')
+    && emptyUnlistedRes.page.includes('#/p/p/s/s-eu')
+    && !emptyUnlistedRes.page.includes('tb-copy')
+    && emptyUnlistedRes.page.includes('empty+unlisted 底部舊卡'),
+    emptyUnlistedRes.page);
+
+  // ok 任務板含未入表對話（一般、已結案未存、已結案問不到）
+  const pOkUnlisted = {
+    name: 'p',
+    suggestions: [],
+    incomingSuggestions: [],
+    taskBoard: okTb({
+      unlistedCount: 3,
+      counts: { blocked: 0, ready: 1, 'spec-waiting': 0, 'in-progress': 1, 'wrap-up': 1, archived: 1, unknown: 1 },
+      columns: {
+        ...okTb().columns,
+        'in-progress': [{ id: null, unlisted: true, closedState: null, title: '主線巡檢對話', column: 'in-progress', reason: 'AI 執行中', warnings: [], sessionId: 'su-1', canCopy: false }],
+        'wrap-up': [{ id: null, unlisted: true, closedState: 'unfinished', title: '未存檔結案對話', column: 'wrap-up', reason: '已結案但工作區仍有未存或未併改動', warnings: [], sessionId: 'su-2', canCopy: false }],
+        unknown: [{ id: null, unlisted: true, closedState: 'unknown', title: '問不到結案對話', column: 'unknown', reason: '問不到有沒有沒存的檔案', warnings: [], sessionId: 'su-3', canCopy: false }],
+      },
+    }),
+  };
+  const okUnlistedRes = drawWith({ projects: [pOkUnlisted], retainDays: 90, taskBoardSupport: true, taskEntryMergeSupport: true, taskUnlistedSupport: true }, pOkUnlisted);
+  check('ok 含未入表活對話 → 分開總覽「共 2 項」「未入表活對話 3 個」、標明三種未入表徽章、無複製鈕且無 % 或 ✅',
+    okUnlistedRes.tb.includes('共 2 項')
+    && okUnlistedRes.tb.includes('未入表活對話 3 個')
+    && okUnlistedRes.tb.includes('未入表對話')
+    && okUnlistedRes.tb.includes('已結案未存／未併')
+    && okUnlistedRes.tb.includes('已結案問不到')
+    && okUnlistedRes.tb.includes('#/p/p/s/su-1')
+    && (okUnlistedRes.tb.match(/tb-copy/g) ?? []).length === 1
+    && !okUnlistedRes.tb.includes('%')
+    && !/[✅✓]/.test(okUnlistedRes.tb),
+    okUnlistedRes.tb);
 
   // fallback（unset）：維持輕量建議卡單區塊＋輕量說明，不畫任務板區塊
   const pFallback = {
@@ -726,7 +796,7 @@ section('案件頁「誠實任務板」（taskBoardBlock）與三態任務入口
     incomingSuggestions: [],
     taskBoard: { state: 'unset', entryMode: 'fallback', note: '這個專案還沒建立 .agents/pipeline-tasks.json 任務清單。', total: 0, counts: {}, columns: {}, errors: [] },
   };
-  const fbRes = drawWith({ projects: [pFallback], retainDays: 90, taskBoardSupport: true, taskEntryMergeSupport: true }, pFallback);
+  const fbRes = drawWith({ projects: [pFallback], retainDays: 90, taskBoardSupport: true, taskEntryMergeSupport: true, taskUnlistedSupport: true }, pFallback);
   check('unset (fallback) → 維持「建議新增的對話」＋輕量說明，不另畫誠實任務板區塊',
     fbRes.page.includes('建議新增的對話') && fbRes.page.includes('目前使用輕量建議卡模式') && fbRes.page.includes('無任務板兜底卡') && !fbRes.page.includes('<h2 class="section serif">誠實任務板</h2>'), fbRes.page);
 
@@ -737,7 +807,7 @@ section('案件頁「誠實任務板」（taskBoardBlock）與三態任務入口
     incomingSuggestions: [],
     taskBoard: { state: 'broken', entryMode: 'unknown', note: '任務清單讀不懂。', errors: ['JSON 格式錯誤'], total: 0, counts: {}, columns: {} },
   };
-  const unkRes = drawWith({ projects: [pUnknown], retainDays: 90, taskBoardSupport: true, taskEntryMergeSupport: true }, pUnknown);
+  const unkRes = drawWith({ projects: [pUnknown], retainDays: 90, taskBoardSupport: true, taskEntryMergeSupport: true, taskUnlistedSupport: true }, pUnknown);
   check('broken (unknown) → 同時顯示任務板錯誤與完整「建議新增的對話」不收折',
     unkRes.page.includes('誠實任務板') && unkRes.page.includes('JSON 格式錯誤') && unkRes.page.includes('建議新增的對話') && unkRes.page.includes('壞任務檔不能收折的卡'), unkRes.page);
 
@@ -781,7 +851,7 @@ section('案件頁「誠實任務板」（taskBoardBlock）與三態任務入口
     ['blocked', 'ready', 'spec-waiting', 'in-progress', 'wrap-up', 'archived', 'unknown'].every((c) => tb7.counts[c] === 1),
     JSON.stringify(tb7.counts));
   const pAll7 = { name: 'p', suggestions: [], incomingSuggestions: [], taskBoard: tb7 };
-  const all7Res = drawWith({ projects: [pAll7], retainDays: 90, taskBoardSupport: true, taskEntryMergeSupport: true }, pAll7);
+  const all7Res = drawWith({ projects: [pAll7], retainDays: 90, taskBoardSupport: true, taskEntryMergeSupport: true, taskUnlistedSupport: true }, pAll7);
   const copyBtnMatches = all7Res.tb.match(/class="copy tb-copy"/g) ?? [];
   check('全 7 欄渲染後整個任務板僅出現 1 顆複製按鈕', copyBtnMatches.length === 1, all7Res.tb);
   const cardByCol = new Map();

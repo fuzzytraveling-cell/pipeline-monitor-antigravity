@@ -110,7 +110,7 @@
 | 對話 Context Token 真實量表與歷史比例尺 | [context-token-scale](docs/升級摘要/context-token-scale.md)；視覺化儀表：[context-token-visual-gauge](docs/升級摘要/context-token-visual-gauge.md) |
 | 舊規格與已知死法即時反查（`--round precheck`／`--round D`／`--context`） | [legacy-spec-lookup](docs/升級摘要/legacy-spec-lookup.md) |
 | 工地復盤官技能（`retrospect`）與近期卡關純事實盤點（`--retrospect`） | [retrospect-skill](docs/升級摘要/retrospect-skill.md) |
-| 誠實任務板、F 主任派工／清理／歸檔與新版 Antigravity ROADMAP | [honest-task-board-director-dispatch](docs/升級摘要/honest-task-board-director-dispatch.md)；建議卡與任務板軟整併：[merge-suggestions-into-task-board](docs/升級摘要/merge-suggestions-into-task-board.md)；複製開工交辦按鈕收斂：[task-board-copy-button-scope](docs/升級摘要/task-board-copy-button-scope.md)；進行中狀態與預審同步：[honest-running-state-and-precheck-sync](docs/升級摘要/honest-running-state-and-precheck-sync.md)；建議卡預設全面改開在誠實任務板：[default-suggestions-to-task-board](docs/升級摘要/default-suggestions-to-task-board.md) |
+| 誠實任務板、F 主任派工／清理／歸檔與新版 Antigravity ROADMAP | [honest-task-board-director-dispatch](docs/升級摘要/honest-task-board-director-dispatch.md)；建議卡與任務板軟整併：[merge-suggestions-into-task-board](docs/升級摘要/merge-suggestions-into-task-board.md)；複製開工交辦按鈕收斂：[task-board-copy-button-scope](docs/升級摘要/task-board-copy-button-scope.md)；進行中狀態與預審同步：[honest-running-state-and-precheck-sync](docs/升級摘要/honest-running-state-and-precheck-sync.md)；建議卡預設全面改開在誠實任務板：[default-suggestions-to-task-board](docs/升級摘要/default-suggestions-to-task-board.md)；未入表活對話自動收錄：[task-board-unlisted-active-sessions](docs/升級摘要/task-board-unlisted-active-sessions.md) |
 | 對話標題自動抓重點（Antigravity 標題、規格標題與去噪核心句，儀表板與白板共用） | [smart-conversation-title](docs/升級摘要/smart-conversation-title.md) |
 | 防 AI 繞過與假通過的四道硬卡榫（A 兩拍與代價硬驗、預審 3+3、反例測試、E 真實現場） | [four-hard-workflow-guards](docs/升級摘要/four-hard-workflow-guards.md) |
 

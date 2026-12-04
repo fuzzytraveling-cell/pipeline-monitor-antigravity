@@ -538,12 +538,17 @@ section('軟整併 AC-4/AC-2：晨報第 6 區收錄任務板 ready、真實總�
     ['broken', { state: 'broken', entryMode: 'unknown', note: 'JSON 壞掉' }],
     ['unreadable', { state: 'unreadable', entryMode: 'unknown', note: '無權限讀' }],
     ['no-main', { state: 'no-main', entryMode: 'unknown', note: '找不到主資料夾' }],
-    ['counts.unknown > 0', { state: 'ok', entryMode: 'task-board', total: 1, counts: { ready: 0, unknown: 1 }, columns: { ready: [] } }],
+    ['counts.unknown > 0（表內）', { state: 'ok', entryMode: 'task-board', total: 1, counts: { ready: 0, unknown: 1 }, listedCounts: { unknown: 1 }, columns: { ready: [] } }],
   ]) {
     const r = runBrief(makeAll([proj([cleanClosed], { taskBoard: tb })]));
     check(`任務板 ${label} → 進 unknown 區且禁止靜音（clear === false）`,
       r.clear === false && r.sections.unknown.some((t) => t.includes('誠實任務板')), JSON.stringify(r));
   }
+  const rUnlistedOnlyUnk = runBrief(makeAll([proj([cleanClosed], {
+    taskBoard: { state: 'ok', entryMode: 'task-board', total: 1, counts: { ready: 0, unknown: 1 }, listedCounts: { unknown: 0 }, columns: { ready: [] } },
+  })]));
+  check('僅未入表對話為 unknown（listedCounts.unknown === 0）→ 晨報不重複列誠實任務板告警',
+    rUnlistedOnlyUnk.clear === true && !rUnlistedOnlyUnk.sections.unknown.some((t) => t.includes('誠實任務板')), JSON.stringify(rUnlistedOnlyUnk));
 }
 
 section('D1 回歸（P8）：真實 collectAll() 下已結案刪檔專案與 90 天清空空檔不誤報為 no-main 任務板異常', 'P8');

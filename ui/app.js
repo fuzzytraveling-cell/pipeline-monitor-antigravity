@@ -390,7 +390,7 @@ const mark = (text, part, tag = 'b') => { const t = esc(text), m = esc(part ?? '
  *  todo 是「還差什麼」那一版才有的(規格:還差什麼總表 AC-7):要重啟那一句是服務自己講的,舊的服務講不出來——
  *  不算進來的話,併進去、還沒重啟的那段時間,只有點進案件頁的白板才看得到要重啟,首頁一句都不講(魔鬼教官第二輪,R1) */
 function oldServerBanner() {
-  return latest && (!('sharedLines' in latest) || !('stampHelp' in latest) || !('todo' in latest) || !('guardSupport' in latest) || !('precheckSupport' in latest) || !('escalateSupport' in latest) || !('conflictSupport' in latest) || !('brief' in latest) || !('briefVisualSupport' in latest) || !('contextScaleSupport' in latest) || !('contextGaugeSupport' in latest) || !('taskBoardSupport' in latest) || !('taskEntryMergeSupport' in latest))
+  return latest && (!('sharedLines' in latest) || !('stampHelp' in latest) || !('todo' in latest) || !('guardSupport' in latest) || !('precheckSupport' in latest) || !('escalateSupport' in latest) || !('conflictSupport' in latest) || !('brief' in latest) || !('briefVisualSupport' in latest) || !('contextScaleSupport' in latest) || !('contextGaugeSupport' in latest) || !('taskBoardSupport' in latest) || !('taskEntryMergeSupport' in latest) || !('taskUnlistedSupport' in latest))
     ? zhEn('<p class="fault" data-tone="amber">🟡 儀表板的服務還在跑舊的程式，有幾句畫不出來——跑 <code>agy-pipeline --serve-restart</code></p>',
       '<p class="fault" data-tone="amber">🟡 The dashboard service is still running the old program, so a few lines can\'t be drawn: run <code>agy-pipeline --serve-restart</code></p>') : '';
 }
@@ -1335,9 +1335,9 @@ function sessionList(p) {
     </div>`;
 }
 
-/** 僅信任伺服器算好的三態 entryMode；舊服務（缺 taskEntryMergeSupport 或 entryMode）一律回 null，不在前端反推（P2）。 */
+/** 僅信任伺服器算好的三態 entryMode；舊服務（缺 taskEntryMergeSupport、taskUnlistedSupport 或 entryMode）一律回 null，不在前端反推（P2）。 */
 function serverEntryMode(p) {
-  if (!latest || !('taskEntryMergeSupport' in latest)) return null;
+  if (!latest || !('taskEntryMergeSupport' in latest) || !('taskUnlistedSupport' in latest)) return null;
   const m = p?.taskBoard?.entryMode;
   return m === 'task-board' || m === 'fallback' || m === 'unknown' ? m : null;
 }
@@ -1365,7 +1365,7 @@ function projectPage(name) {
  */
 function taskBoardBlock(p) {
   const title = zhEn('誠實任務板', 'Honest task board');
-  if (!latest || !('taskBoardSupport' in latest) || !('taskEntryMergeSupport' in latest) || !p?.taskBoard || !p.taskBoard.entryMode) {
+  if (!latest || !('taskBoardSupport' in latest) || !('taskEntryMergeSupport' in latest) || !('taskUnlistedSupport' in latest) || !p?.taskBoard || !p.taskBoard.entryMode) {
     return `<div class="block"><h2 class="section serif">${title}</h2><p class="section-note">${esc(OLD_LINE)}</p></div>`;
   }
   const tb = p.taskBoard;
@@ -1373,7 +1373,9 @@ function taskBoardBlock(p) {
     ? `<p class="section-note">${zhEn('ℹ️ 已忽略任務清單內的手寫狀態欄位——各欄完全由真實檔案與紀錄推導。', 'ℹ️ Manual status or completion fields in the task config were ignored: columns are derived solely from real files and records.')}</p>`
     : '';
   const embeddedSuggestions = tb.entryMode === 'task-board' ? suggestionsBlock(p, { embedded: true }) : '';
-  if (tb.state !== 'ok') {
+  const unlistedCount = Number(tb.unlistedCount ?? 0);
+  const hasUnlisted = tb.state === 'empty' && unlistedCount > 0;
+  if (tb.state !== 'ok' && !hasUnlisted) {
     const errs = (tb.errors ?? []).length
       ? `<ul class="tboard-errs">${tb.errors.map((e) => `<li>${esc(e)}</li>`).join('')}</ul>`
       : '';
@@ -1385,6 +1387,9 @@ function taskBoardBlock(p) {
       ${embeddedSuggestions}
     </div>`;
   }
+  const emptyNote = tb.state === 'empty' && tb.note
+    ? `<p class="section-note">${esc(tb.note)}</p>`
+    : '';
   const colNames = {
     blocked: zhEn('鎖定中', 'Blocked'),
     ready: zhEn('可開工', 'Ready'),
@@ -1399,12 +1404,28 @@ function taskBoardBlock(p) {
   const activeKeys = ['blocked', 'ready', 'spec-waiting', 'in-progress', 'wrap-up'];
   if ((counts.unknown ?? 0) > 0) activeKeys.push('unknown');
   const cardHtml = (t) => {
+    const warns = (t.warnings ?? []).map((w) => `<div class="tcard-warn">${esc(w)}</div>`).join('');
+    if (t.unlisted) {
+      const closedBadge = t.closedState === 'unfinished'
+        ? `<span class="tcard-badge tcard-badge-closed">${zhEn('已結案未存／未併', 'Closed uncommitted/unmerged')}</span>`
+        : t.closedState === 'unknown'
+          ? `<span class="tcard-badge tcard-badge-closed">${zhEn('已結案問不到', 'Closed unknown')}</span>`
+          : '';
+      const link = t.sessionId
+        ? `<div class="tcard-meta"><a href="#/p/${encodeURIComponent(p.name)}/s/${encodeURIComponent(t.sessionId)}">${zhEn('到這個對話頁 →', 'Open this conversation →')}</a></div>`
+        : '';
+      return `<article class="tcard" data-col="${esc(t.column)}" data-unlisted="1">
+        <div class="tcard-top"><span class="tcard-badge">${zhEn('未入表對話', 'Unlisted conversation')}</span>${closedBadge}</div>
+        <div class="tcard-title">${esc(t.title ?? zhEn('（還沒有標題）', '(no title yet)'))}</div>
+        <div class="tcard-reason">${esc(t.reason)}</div>
+        ${warns}${link}
+      </article>`;
+    }
     const epic = t.epic ? `<span class="tcard-epic">${esc(t.epic)}</span>` : '';
     const spec = t.spec ? `<span class="tcard-spec">${esc(t.spec)}</span>` : '';
     const link = t.sessionId
       ? `<div class="tcard-meta"><a href="#/p/${encodeURIComponent(p.name)}/s/${encodeURIComponent(t.sessionId)}">${esc(t.sessionTitle ?? t.sessionId.slice(0, 8))}</a></div>`
       : '';
-    const warns = (t.warnings ?? []).map((w) => `<div class="tcard-warn">${esc(w)}</div>`).join('');
     const copy = t.canCopy && t.copyPrompt
       ? `<div class="tcard-act"><button type="button" class="copy tb-copy" data-copy="${esc(t.copyPrompt)}">${esc(t.copyLabel ?? zhEn('複製開工交辦', 'Copy handoff prompt'))}</button></div>`
       : '';
@@ -1436,11 +1457,18 @@ function taskBoardBlock(p) {
         <div class="tboard-arch-list">${arch.map(cardHtml).join('')}</div>
       </details>`
     : '';
+  const totalText = tb.state === 'empty'
+    ? zhEn('任務表 0 項', '0 listed tasks')
+    : zhEn(`共 ${tb.total ?? 0} 項`, `${many(tb.total ?? 0, 'task')} total`);
+  const unlistedTotal = unlistedCount > 0
+    ? `<span class="tboard-unlisted-total">· ${zhEn(`未入表活對話 ${unlistedCount} 個`, `${many(unlistedCount, 'unlisted active conversation')}`)}</span>`
+    : '';
   return `<div class="block">
     <h2 class="section serif">${title}</h2>
     <p class="section-note">${zhEn('網頁不直接開對話：複製開工交辦貼進新對話，或在對話裡請 F 主任派工。', 'This page doesn\'t start conversations directly: copy a handoff prompt into a new conversation, or ask the site director in chat to dispatch it.')}</p>
     ${ignoredNote}
-    <div class="tboard-summary"><span class="tboard-total">${zhEn(`共 ${tb.total ?? 0} 項`, `${many(tb.total ?? 0, 'task')} total`)}</span>${pills}</div>
+    ${emptyNote}
+    <div class="tboard-summary"><span class="tboard-total">${totalText}</span>${unlistedTotal}${pills}</div>
     <div class="tboard-grid">${grid}</div>
     ${archBox}
     ${embeddedSuggestions}

@@ -555,24 +555,32 @@ section('軟整併 AC-4/AC-2：--todo 任務板摘要與異常不入 quiet、--c
   const pUnkTask = proj([], {
     name: 'tb-unk',
     displayName: 'TB Unknown',
-    taskBoard: { state: 'ok', entryMode: 'task-board', total: 1, counts: { ready: 0, unknown: 1 } },
+    taskBoard: { state: 'ok', entryMode: 'task-board', total: 1, counts: { ready: 0, unknown: 1 }, listedCounts: { unknown: 1 } },
+  });
+  const pUnlistedUnk = proj([], {
+    name: 'tb-unlisted-unk',
+    displayName: 'TB UnlistedUnk',
+    taskBoard: { state: 'ok', entryMode: 'task-board', total: 1, counts: { ready: 0, unknown: 1 }, listedCounts: { unknown: 0 } },
   });
   const pIdle = proj([], {
     name: 'tb-idle',
     displayName: 'TB Idle',
-    taskBoard: { state: 'ok', entryMode: 'task-board', total: 1, counts: { ready: 0, unknown: 0 } },
+    taskBoard: { state: 'ok', entryMode: 'task-board', total: 1, counts: { ready: 0, unknown: 0 }, listedCounts: { unknown: 0 } },
   });
 
-  const b = board([pReady, pBroken, pNoMain, pUnkTask, pIdle]);
+  const b = board([pReady, pBroken, pNoMain, pUnkTask, pUnlistedUnk, pIdle]);
   const lines = boardText(b);
   const joined = lines.join('\n');
   check('有可開工任務的專案出現在 --todo 專案段且不進 quiet',
     joined.includes('誠實任務板：可開工 2 項（共 3 項；跑 agy-pipeline --tasks 查看）') && !(b.quiet ?? '').includes('TB Ready'), joined);
   check('task-board 下有未開始建議卡時，cardsLine 指向誠實任務板底部「待清理建議卡（--suggest）」',
     joined.includes('案件頁誠實任務板底部的「待清理建議卡（--suggest）」'), joined);
-  check('broken / no-main / counts.unknown > 0 皆在 --todo 列出且不進 quiet（預審 #3）',
+  check('broken / no-main / listedCounts.unknown > 0 皆在 --todo 列出且不進 quiet（預審 #3）',
     joined.includes('TB Broken') && joined.includes('TB NoMain') && joined.includes('TB Unknown')
     && !(b.quiet ?? '').includes('TB Broken') && !(b.quiet ?? '').includes('TB NoMain') && !(b.quiet ?? '').includes('TB Unknown'), joined);
+  check('僅未入表對話為 unknown（listedCounts.unknown === 0）時 --todo 不重複印任務板異常（AC-3）',
+    pUnlistedUnk && b.projects.find((x) => x.name === 'tb-unlisted-unk')?.tasks === null,
+    JSON.stringify(b.projects.find((x) => x.name === 'tb-unlisted-unk')));
   check('無可開工、無 unknown 且無未開始卡的任務板專案正常收進 quiet', (b.quiet ?? '').includes('TB Idle'), b.quiet);
 
   // --cards 在 task-board 模式保留完整歷史並加註 --tasks 提示

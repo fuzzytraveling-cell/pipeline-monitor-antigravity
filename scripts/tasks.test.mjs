@@ -179,6 +179,7 @@ section('AC-1/AC-2：6 欄與 unknown 推導（主線 master、worktree 優先�
   const p = all.projects[0];
   eq('collectAll 附帶 taskBoardSupport', all.taskBoardSupport, true);
   eq('collectAll 附帶 taskEntryMergeSupport', all.taskEntryMergeSupport, true);
+  eq('collectAll 附帶 taskUnlistedSupport', all.taskUnlistedSupport, true);
   const byId = Object.fromEntries(p.taskBoard.tasks.map((t) => [t.id, t]));
   eq('T-DONE 在 master 主線已歸檔 → archived', byId['T-DONE'].column, 'archived');
   eq('T-CLEANED 已結案且 worktree gone 不阻擋 → archived', byId['T-CLEANED'].column, 'archived');
@@ -433,6 +434,205 @@ section('honest-running-state AC-2：四個瞬間（寫規格中／預審未完�
     const en3 = deriveWith(sIdleReady).tb.tasks[0].reason;
     check('英文理由零中文且不含禁詞', ![en1, en2, en3].some((x) => CJK.test(x) || /\b(?:passed|all clear|no problems|safe|verified)\b/i.test(x)), JSON.stringify({ en1, en2, en3 }));
   });
+
+  r.cleanup();
+}
+
+section('task-board-unlisted-active-sessions：未入表活對話同步收錄、補表去重、empty 不早退、已結案邊界與中英雙語', 'P2');
+{
+  const r = makeRepo({
+    files: {
+      '.agents/pipeline-stages.json': JSON.stringify({ tiers: { code: ['a.js'], danger: [] } }),
+      '.agents/pipeline-tasks.json': JSON.stringify({
+        tasks: [
+          { id: 'T-DONE', title: '表內已歸檔任務', spec: 'done-spec' },
+        ],
+      }),
+      'docs/升級摘要/done-spec.md': '# done\n',
+      'docs/規劃中/wait-unlisted.md': '# wait unlisted\n\n## 驗收條件\n**AC-1　一條**\n',
+    },
+  });
+  const root = git(r.dir, 'rev-parse', '--show-toplevel');
+  const card = {
+    path: root, gone: false, notGit: false, dirty: 0,
+    ladder: { onMain: true, steps: [{ id: 'commit', state: 'done', text: '都存好了' }, { id: 'merge', state: 'none', text: '' }, { id: 'push', state: 'none', text: '' }] },
+    checkpoint: { commit: 'abc' }, checkpointRelation: { state: 'ok', commitsAfter: 0 },
+    health: { files: 0, list: [] }, base: { kind: 'checkpoint' },
+  };
+  const dirtyCard = {
+    path: join(root, 'wt-dirty'), gone: false, notGit: false, dirty: 2,
+    ladder: { onMain: false, steps: [{ id: 'commit', state: 'pending', text: '2 個檔案沒存' }, { id: 'merge', state: 'pending', text: '還沒併進 main' }, { id: 'push', state: 'none', text: '' }] },
+    checkpoint: { commit: 'abc' }, checkpointRelation: { state: 'ok', commitsAfter: 0 },
+    health: { files: 1, list: ['a.js'] }, base: { kind: 'checkpoint' },
+  };
+  const closedDirtyCard = {
+    ...dirtyCard,
+    path: join(root, 'wt-closed-dirty'),
+  };
+  const unkCard = {
+    path: join(root, 'wt-unk'), gone: false, notGit: false, dirty: null,
+    ladder: { onMain: false, steps: [{ id: 'commit', state: 'unknown', text: '問不到有沒有沒存的檔案' }, { id: 'merge', state: 'unknown', text: '問不到併了沒' }, { id: 'push', state: 'none', text: '' }] },
+    checkpoint: null, checkpointRelation: null, health: null, base: null,
+  };
+  const tierT1 = { state: 'ok', levels: { danger: { id: 'T2' } }, lines: { reqs: [] }, staleNotes: [] };
+  const clWait = { parsed: true, total: 1, checked: 0, unmarked: 1, pending: 0, predictedTier: 'T1', file: join(root, 'docs/規劃中/wait-unlisted.md') };
+
+  const sessions = [
+    // 1. 剛開工無改動活對話（無標題 → 不漏 null）→ in-progress
+    {
+      id: 'u-fresh', title: null, cwd: root, lastTs: '2026-12-03T01:00:00Z',
+      closedAt: null, movedOn: null, card, tier: tierT1, activity: { state: 'running', pendingSubagents: 0 },
+      stages: [{ id: 'A', name: '寫規格', skill: 'spec', state: 'none' }, { id: 'B', name: '寫程式', type: 'main-conversation', state: 'main' }],
+    },
+    // 2. 寫完規格等點頭（無 spec_link、未入表）→ spec-waiting
+    {
+      id: 'u-wait', title: '直接開的規格等點頭', cwd: root, lastTs: '2026-12-03T02:00:00Z', lastSaidAt: '2026-12-03T01:58:00Z',
+      closedAt: null, movedOn: null, card, tier: tierT1, activity: { state: 'idle', pendingSubagents: 0 },
+      stages: [
+        { id: 'A', name: '寫規格', skill: 'spec', state: 'done', doneBy: 'ai', doneAt: '2026-12-03T01:59:00Z', checklist: clWait },
+        { id: 'B', name: '寫程式', type: 'main-conversation', state: 'main' },
+      ],
+    },
+    // 3. 進行中改過檔（還差 D）→ in-progress
+    {
+      id: 'u-doing', title: '未入表直接施工', cwd: join(root, 'wt-dirty'), lastTs: '2026-12-03T03:00:00Z',
+      closedAt: null, movedOn: null, card: dirtyCard,
+      tier: { state: 'ok', levels: { danger: { id: 'T2' } }, lines: { reqs: [{ key: 'D', label: 'D 魔鬼教官', state: 'missing', mark: '⚠️', text: '沒有紀錄' }] }, staleNotes: [] },
+      activity: { state: 'idle', pendingSubagents: 0 },
+      stages: [
+        { id: 'A', name: '寫規格', skill: 'spec', state: 'none' },
+        { id: 'B', name: '寫程式', type: 'main-conversation', state: 'main', ranAt: '2026-12-03T02:30:00Z' },
+        { id: 'D', name: '魔鬼教官', skill: 'chaos-check', state: 'none' },
+      ],
+    },
+    // 4. 資料夾消失但未結案 → unknown
+    {
+      id: 'u-gone', title: '資料夾不見的活對話', cwd: join(root, 'wt-gone'), lastTs: '2026-12-03T04:00:00Z',
+      closedAt: null, movedOn: null, card: { path: join(root, 'wt-gone'), gone: true }, tier: null,
+      stages: [],
+    },
+    // 5. 已結案但工作區仍有未存／未併 → wrap-up + closedState: 'unfinished'
+    {
+      id: 'u-closed-dirty', title: '已結案但沒存檔', cwd: join(root, 'wt-closed-dirty'), lastTs: '2026-12-03T05:00:00Z',
+      closedAt: '2026-12-03T05:00:00Z', movedOn: null, card: closedDirtyCard, tier: null,
+      stages: [],
+    },
+    // 6. 已結案但工作區全部問不到（dirty === null）→ unknown + closedState: 'unknown'（絕不進 in-progress 也不標未存未併）
+    {
+      id: 'u-closed-unk', title: '已結案但問不到', cwd: join(root, 'wt-unk'), lastTs: '2026-12-03T06:00:00Z',
+      closedAt: '2026-12-03T06:00:00Z', movedOn: null, card: unkCard, tier: null,
+      stages: [],
+    },
+    // 7. 已結案且乾淨 → 不進 unlisted 也不進 archived
+    {
+      id: 'u-closed-clean', title: '已結案且乾淨舊對話', cwd: join(root, 'wt-clean'), lastTs: '2026-12-03T07:00:00Z',
+      closedAt: '2026-12-03T07:00:00Z', movedOn: null, card: { path: join(root, 'wt-clean'), gone: true }, tier: null,
+      stages: [],
+    },
+  ];
+
+  const proj = { name: 'p', displayName: 'p', mainRoot: root, cards: [card, dirtyCard, closedDirtyCard, unkCard], sessions, suggestions: [], incomingSuggestions: [] };
+  const board = todoBoard({ projects: [proj] });
+  const tb = deriveTaskBoard({ project: proj, desk: board.desk, events: [] });
+
+  eq('表內 tasks 只計入 T-DONE（1 筆）', tb.tasks.length, 1);
+  eq('tb.total 維持表內數 1', tb.total, 1);
+  eq('unlistedCount 收錄白板上全部 6 個未入表對話（排除乾淨已結案 u-closed-clean）', tb.unlistedCount, 6);
+  check('u-closed-clean 絕不出現在 unlisted 或 archived',
+    !tb.unlisted.some((x) => x.sessionId === 'u-closed-clean') && tb.columns.archived.length === 1 && tb.columns.archived[0].id === 'T-DONE',
+    JSON.stringify({ unlisted: tb.unlisted.map((x) => x.sessionId), archived: tb.columns.archived }));
+  check('counts 等於 listedCounts + unlistedCounts 且吻合各欄張數',
+    ['blocked', 'ready', 'spec-waiting', 'in-progress', 'wrap-up', 'archived', 'unknown']
+      .every((c) => tb.counts[c] === (tb.listedCounts?.[c] ?? -1) + (tb.unlistedCounts?.[c] ?? -1) && tb.counts[c] === tb.columns[c].length),
+    JSON.stringify({ counts: tb.counts, listed: tb.listedCounts, unlisted: tb.unlistedCounts }));
+
+  const uBySid = Object.fromEntries(tb.unlisted.map((u) => [u.sessionId, u]));
+  eq('新開活對話 u-fresh 進 in-progress 且標題不漏 null', uBySid['u-fresh']?.column, 'in-progress');
+  check('u-fresh 標題為 fallback（非 null）、id 為 null、canCopy 為 false',
+    uBySid['u-fresh']?.id === null && uBySid['u-fresh']?.unlisted === true && uBySid['u-fresh']?.canCopy === false
+    && typeof uBySid['u-fresh']?.title === 'string' && !uBySid['u-fresh'].title.includes('null'),
+    JSON.stringify(uBySid['u-fresh']));
+  eq('等點頭 u-wait 進 spec-waiting', uBySid['u-wait']?.column, 'spec-waiting');
+  eq('施工中 u-doing 進 in-progress', uBySid['u-doing']?.column, 'in-progress');
+  eq('資料夾不見 u-gone 進 unknown', uBySid['u-gone']?.column, 'unknown');
+  check('已結案未存 u-closed-dirty 進 wrap-up 且標 closedState: unfinished',
+    uBySid['u-closed-dirty']?.column === 'wrap-up' && uBySid['u-closed-dirty']?.closedState === 'unfinished',
+    JSON.stringify(uBySid['u-closed-dirty']));
+  check('已結案問不到 u-closed-unk 進 unknown 且標 closedState: unknown（不標未存未併）',
+    uBySid['u-closed-unk']?.column === 'unknown' && uBySid['u-closed-unk']?.closedState === 'unknown'
+    && !uBySid['u-closed-unk']?.reason?.includes('未存或未併'),
+    JSON.stringify(uBySid['u-closed-unk']));
+
+  // 反例：補寫進 .agents/pipeline-tasks.json 後同對話自動收斂成表內任務、從 unlisted 消失（P2）
+  writeFile(root, '.agents/pipeline-tasks.json', JSON.stringify({
+    tasks: [
+      { id: 'T-DONE', title: '表內已歸檔任務', spec: 'done-spec' },
+      { id: 'T-NOW', title: '補入表內的規格任務', prompt: '我要寫 wait-unlisted 這份規格' },
+    ],
+  }));
+  const tbBackfill = deriveTaskBoard({
+    project: proj,
+    desk: board.desk,
+    events: [{ ts: '2026-12-03T01:57:00Z', hook: 'UserPrompt', session: 'u-wait', cwd: root, prompt: '我要寫 wait-unlisted 這份規格' }],
+  });
+  check('補入任務表後 u-wait 歸入 T-NOW，不再重複出現在 unlisted',
+    tbBackfill.tasks.find((x) => x.id === 'T-NOW')?.sessionId === 'u-wait'
+    && !tbBackfill.unlisted.some((x) => x.sessionId === 'u-wait'),
+    JSON.stringify({ tasks: tbBackfill.tasks, unlisted: tbBackfill.unlisted.map((x) => x.sessionId) }));
+
+  // 反例：tasks: []（state === 'empty'）仍有未入表活對話時不早退吞掉，且保留 empty note
+  writeFile(root, '.agents/pipeline-tasks.json', JSON.stringify({ tasks: [] }));
+  const tbEmpty = deriveTaskBoard({ project: proj, desk: board.desk, events: [] });
+  eq('empty 任務板維持 state === empty 與 entryMode === task-board', `${tbEmpty.state}:${tbEmpty.entryMode}`, 'empty:task-board');
+  check('empty 任務板照收錄未入表活對話且保留 note',
+    tbEmpty.unlistedCount === 6 && tbEmpty.counts['in-progress'] === 2 && Boolean(tbEmpty.note),
+    JSON.stringify({ state: tbEmpty.state, unlistedCount: tbEmpty.unlistedCount, counts: tbEmpty.counts }));
+  const cliEmpty = withLang('zh', () => formatTasksLines(tbEmpty, { displayName: 'demo' }).join('\n'));
+  check('empty 下 formatTasksLines 同時印出既有空清單字樣與未入表活對話',
+    cliEmpty.includes('任務清單裡目前沒有任何任務') && cliEmpty.includes('另收錄未入表活對話 6 個') && cliEmpty.includes('[未入表對話]'),
+    cliEmpty);
+
+  // formatTasksLines 在 ok 狀態保留「共 N 項：」與英文「1 task total:」不破壞 director/retrospect 分路，且英文無中文無禁語
+  writeFile(root, '.agents/pipeline-tasks.json', JSON.stringify({
+    tasks: [{ id: 'T-DONE', title: '表內已歸檔任務', spec: 'done-spec' }],
+  }));
+  const cliOkZh = withLang('zh', () => formatTasksLines(tb, { displayName: 'demo' }).join('\n'));
+  check('ok 下 --tasks 中文保留「共 1 項：」並附未入表活對話數與徽章',
+    cliOkZh.includes('共 1 項：') && cliOkZh.includes('另收錄未入表活對話 6 個')
+    && cliOkZh.includes('[未入表對話]') && cliOkZh.includes('[未入表對話 · 已結案未存／未併]') && cliOkZh.includes('[未入表對話 · 已結案問不到]'),
+    cliOkZh);
+  let cliOkEn = withLang('en', () => {
+    const enDirtyCard = {
+      ...dirtyCard,
+      ladder: { onMain: false, steps: [{ id: 'commit', state: 'pending', text: '2 files not committed yet' }, { id: 'merge', state: 'pending', text: 'not merged into main yet' }, { id: 'push', state: 'none', text: '' }] },
+    };
+    const enClosedDirtyCard = { ...enDirtyCard, path: join(root, 'wt-closed-dirty') };
+    const enUnkCard = {
+      ...unkCard,
+      ladder: { onMain: false, steps: [{ id: 'commit', state: 'unknown', text: 'Couldn\'t check for files not committed yet' }, { id: 'merge', state: 'unknown', text: 'Couldn\'t check merge state' }, { id: 'push', state: 'none', text: '' }] },
+    };
+    const enSessions = sessions.map((s) => (
+      s.id === 'u-doing' ? { ...s, card: enDirtyCard, tier: { state: 'ok', levels: { danger: { id: 'T2' } }, lines: { reqs: [{ key: 'D', label: 'D Chaos check', state: 'missing', mark: '⚠️', text: 'no record' }] }, staleNotes: [] }, stages: [{ id: 'A', name: 'Write spec', skill: 'spec', state: 'none' }, { id: 'B', name: 'Build', type: 'main-conversation', state: 'main', ranAt: '2026-12-03T02:30:00Z' }, { id: 'D', name: 'Chaos check', skill: 'chaos-check', state: 'none' }] }
+        : s.id === 'u-closed-dirty' ? { ...s, card: enClosedDirtyCard }
+        : s.id === 'u-closed-unk' ? { ...s, card: enUnkCard }
+        : s
+    ));
+    const enProj = { ...proj, cards: [card, enDirtyCard, enClosedDirtyCard, enUnkCard], sessions: enSessions };
+    const enBoard = todoBoard({ projects: [enProj] });
+    return formatTasksLines(deriveTaskBoard({ project: enProj, desk: enBoard.desk, events: [] }), { displayName: 'demo' }).join('\n');
+  });
+  check('ok 下 --tasks 英文保留「1 task total:」並附英文 unlisted 標示',
+    cliOkEn.includes('1 task total:') && cliOkEn.includes('6 unlisted active conversations') && cliOkEn.includes('[Unlisted conversation]'),
+    cliOkEn);
+  for (const s of sessions) if (s.title) cliOkEn = cliOkEn.split(s.title).join('');
+  cliOkEn = cliOkEn.split('表內已歸檔任務').join('');
+  check('ok 下 --tasks 英文零中文與零紅線禁語',
+    !CJK.test(cliOkEn) && !/\b(?:passed|all clear|no problems|safe|verified)\b/i.test(cliOkEn), cliOkEn);
+
+  // unset / broken 維持 0 unlisted（不偷建任務板）
+  writeFile(root, '.agents/pipeline-tasks.json', '{bad');
+  const tbBroken = deriveTaskBoard({ project: proj, desk: board.desk, events: [] });
+  eq('broken 狀態不收錄未入表對話（unlistedCount === 0）', tbBroken.unlistedCount, 0);
 
   r.cleanup();
 }
