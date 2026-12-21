@@ -54,6 +54,13 @@
       "epic": "誠實任務板",
       "spec": "task-board-unlisted-active-sessions",
       "prompt": "依新版四道硬卡榫流程（A 第 1 拍先看本機真實現場 --todo / --tasks / 活 worktree 並出白話畫面預演對焦，拍板後才寫規格）：解決「直接開對話施工卻沒先寫進 .agents/pipeline-tasks.json 時，上方還差什麼白板看得到、下方誠實任務板卻全顯示 0」的落差，明確區分已入表任務與未入表活對話（守住 R1/R2/R3 與單一真相來源 P2）。"
+    },
+    {
+      "id": "T-23",
+      "title": "新增老毛病 P14：補齊 *Support 能力旗標測試同步防呆",
+      "epic": "防線升級",
+      "spec": "support-flag-test-sync-guard",
+      "prompt": "依四道硬卡榫流程（A 第 1 拍先看現場對焦，拍板後寫規格並等點頭）：依據 2026-12-21 工地復盤（證據：11/25 dashboard-brief-card、11/27 context-token-visual-gauge、11/30 dashboard-brief-visual-upgrade、12/03 task-board-unlisted-active-sessions 與 scripts/lang.test.mjs:980 enWorld 漏補 taskUnlistedSupport）：1. 於 docs/FAILURE-PATTERNS.md 新增 P14（新能力旗標 *Support 須同步更新全部入口判斷與既有測試世界替身，並區分舊服務缺旗標與新服務缺欄位）；2. 修補 scripts/lang.test.mjs enWorld() 漏掉的 taskUnlistedSupport: true；3. 於 scripts/lang.test.mjs 與 scripts/ui.test.mjs 新增標記 P14 的反例測試，動態比對 collectAll() 頂層 *Support 鍵名，漏補任一旗標或將缺資料誤報為舊服務時直接紅燈。完成後跑 npm test 與 npm run test:clean 並依流程收尾。"
     }
   ]
 }

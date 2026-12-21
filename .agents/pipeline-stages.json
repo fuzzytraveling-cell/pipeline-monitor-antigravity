@@ -24,6 +24,7 @@
       "guard.mjs",
       "escalate.sh",
       "escalate.mjs",
+      "gate.mjs",
       "hooks.json",
       "plugin.json",
       "lib/events.mjs",
@@ -34,13 +35,11 @@
       "lib/cliDispatch.mjs"
     ],
     "checked": {
-      "at": "2026-11-30T05:48:25.349Z",
-      "said": "lib/title.mjs 僅為唯讀標題解析，留在一般程式區（不進危險清單）",
+      "at": "2026-12-21T05:26:33.906Z",
+      "said": "P-2 現在就加進危險清單，P-1 進任務板",
       "by": "ai",
-      "commit": "c837139147e692275e3bb5a9ad497d28c253a441",
-      "files": [
-        "lib/title.mjs"
-      ]
+      "commit": "b5d208aa3801e77a291d4cf08f5f43eeda23e35a",
+      "files": []
     }
   }
 }
