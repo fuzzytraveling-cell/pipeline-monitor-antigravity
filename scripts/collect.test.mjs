@@ -282,9 +282,11 @@ section('對話標題從第一句人話與轉錄檔來;subagent 不會被當成�
 
 section('這一輪跑到哪:最近一次第一關或蓋章是分界;現在這一關亮、走過的劃掉、上一輪只講一句;找不到指令要分開講');
 {
-  // 這個劇本的時間寫死在 2026-09-15:專案要比劇本早存在(init 那個 commit 與它的 reflog 都在劇本之前),劇本才成立——
-  // 以前 init 是「現在」,會被當成這一輪之後的存檔;後來用 amend 往前撥,reflog 卻還留著「現在」那一筆,起點的版本找不到、走退路(規格:這一輪的起點)
-  const r = makeRepo({ files: { 'a.js': '1\n' }, at: '2026-09-14T00:00:00Z' });
+  // 時間用「現在往回算」,而且「現在」只取一次(L18):collectAll 會濾掉超過 90 天的事件;
+  // 專案也要比劇本早存在(init commit 與它的 reflog 都在劇本之前),否則 init 會被當成這一輪之後的存檔(規格:這一輪的起點)
+  const base = Date.now();
+  const T = (h) => new Date(base - (10 - h) * 3600_000).toISOString();
+  const r = makeRepo({ files: { 'a.js': '1\n' }, at: new Date(base - 24 * 3600_000).toISOString() });
   const root = out(r.dir, 'rev-parse', '--show-toplevel');
   mkdirSync(join(root, '.claude', 'commands'), { recursive: true });
   writeFileSync(join(root, '.claude', 'commands', 'spec.md'), '# /spec\n');   // 這個專案有 /spec,沒有 /cleanup、/chaos-check
@@ -292,7 +294,6 @@ section('這一輪跑到哪:最近一次第一關或蓋章是分界;現在這一
   mkdirSync(join(monitorDir, 'checkpoints')); mkdirSync(join(monitorDir, 'logs'));
   copyFileSync(join(ROOT, 'stages.json'), join(monitorDir, 'stages.json'));
   const home = mkdtempSync(join(tmpdir(), 'pm-home-'));   // 空的假 home:這台機器的 plugin 不能影響結果
-  const T = (h) => new Date(Date.UTC(2026, 8, 15, h)).toISOString();
   const ev = (h, o) => JSON.stringify({ ts: T(h), hook: 'PreToolUse', tool: 'Skill', session: 's1', cwd: root, ...o });
   const log = join(monitorDir, 'logs', `${basename(root)}.jsonl`);
   const byId = (arr) => Object.fromEntries(arr.map((s) => [s.id, s]));
@@ -342,14 +343,15 @@ section('這一輪跑到哪:最近一次第一關或蓋章是分界;現在這一
 
 section('對話頁的 B 也要認 git 說的改動(Bash 寫檔感測器看不到,L8);工作區有兩個對話時不猜是誰改的');
 {
-  const r = makeRepo({ files: { 'src/a.js': '1\n' }, at: '2026-09-15T00:00:00Z' });   // 比劇本(09-16)早存在
+  const base = Date.now();
+  const T = (h) => new Date(base - (10 - h) * 3600_000).toISOString();
+  const r = makeRepo({ files: { 'src/a.js': '1\n' }, at: new Date(base - 24 * 3600_000).toISOString() });   // 比劇本早存在(L18)
   const root = out(r.dir, 'rev-parse', '--show-toplevel');
   mkdirSync(join(root, '.claude'), { recursive: true });
   writeFileSync(join(root, '.claude', 'pipeline-stages.json'), JSON.stringify({ tiers: { code: ['src/'], danger: [] } }));
   const monitorDir = mkdtempSync(join(tmpdir(), 'pm-monitor-'));
   mkdirSync(join(monitorDir, 'checkpoints')); mkdirSync(join(monitorDir, 'logs'));
   copyFileSync(join(ROOT, 'stages.json'), join(monitorDir, 'stages.json'));
-  const T = (h) => new Date(Date.UTC(2026, 8, 16, h)).toISOString();
   const log = join(monitorDir, 'logs', `${basename(root)}.jsonl`);
   // 一個對話:叫了 A,之後用 Bash 改了 src/a.js(沒有任何 Edit 事件),git 看得到
   writeFileSync(log, JSON.stringify({ ts: T(1), hook: 'UserPromptSubmit', session: 's1', cwd: root, prompt: '/spec x' }) + '\n');
