@@ -409,3 +409,19 @@
 
 **哪裡會再犯**：任何拿 `git rev-parse` 的路徑輸出（`--git-common-dir`、`--git-dir`、`--git-path`）去接、去比、去算名字的地方。一律 `resolve(那個資料夾, 輸出)`，或先看 `isAbsolute`。
 **釘住它的測試**：`scripts/wrap.test.mjs` 標 P13 的段落（在 worktree 裡 clone 乾淨副本，版本就是那個存檔；認不出的版本講認不出）。
+
+---
+
+## P14　新增 *Support 能力旗標只改了一處：測試替身與舊服務守衛漏同步，或把新服務缺欄位誤報成舊服務
+
+**一句話判準**：`collectAll()` 頂層多了一個 `*Support` 旗標後，**頁頂舊服務守衛與全站測試世界都同步補上了嗎？** 而且在「旗標已在（確定是新版服務）」但該筆資料缺欄位或畸形時，畫面講的是「問不到…」還是誤報成舊服務叫人白跑 `--serve-restart`？
+
+- 2026-12-21 工地復盤盤點出 4 份連續規格（2026-11-25 `dashboard-brief-card`、2026-11-27 `context-token-visual-gauge`、2026-11-30 `dashboard-brief-visual-upgrade`、2026-12-03 `task-board-unlisted-active-sessions`）每次新增 `*Support` 旗標都需人工記得同步補齊舊服務橫條、降級分流與測試替身，沒有動態比對守衛防漏。
+- `scripts/lang.test.mjs:980` 的 `enWorld()` 實際漏補了 5 個旗標（`guardSupport`、`precheckSupport`、`escalateSupport`、`conflictSupport`、`taskUnlistedSupport`）：英文全站測試每頁都誤亮舊服務黃條，且案件頁的誠實任務板提早退回 `OLD_LINE` 短句——**`noZh` 檢查全綠，其實根本沒走到真實任務板英文分支**。
+- `ui/app.js` 的 `taskBoardBlock`（缺 `p.taskBoard` 或 `entryMode`）與 `contextScaleCard`（缺 `s.context`）在已帶對應 `*Support` 旗標時仍退回 `OLD_LINE`（「服務還在跑舊的程式」），把新版服務單純缺欄位誤報成舊服務。
+
+⚠️ 漏掉的方向有兩種：① 測試替身漏旗標時退回 `OLD_LINE`，讓零中文／畫面回歸檢查變成**安靜的假綠**；② 新版服務缺欄位卻誤報成舊服務，讓人白跑 `--serve-restart` 而找不到真正的資料問題（R1／R2）。
+
+**哪裡會再犯**：任何在 `lib/collect.mjs` `collectAll()` 頂層新增 `*Support` 能力旗標的地方、任何在 `ui/app.js` 裡判斷「舊服務 vs 缺資料」的地方，以及任何模擬整份 `/api/status` 的測試替身。一律先問 `oldServerBanner()` 與 `enWorld()` 補了沒，並把「缺旗標（舊服務）」跟「有旗標但缺／畸形欄位（問不到…）」拆開。
+**釘住它的測試**：`scripts/ui.test.mjs` 標 P14 的段落（動態從真實 `collectAll()` 抽出所有 `/Support$/` 鍵名，漏補任一鍵到 `oldServerBanner()` 直接紅燈；新服務旗標齊全但缺／畸形 `taskBoard`、`entryMode`、`context`、`gauge`、`zones` 皆印「問不到…」不印 `OLD_LINE` 且不吞底部建議卡；拔除對應旗標照舊印 `OLD_LINE`／重啟提醒）；
+`scripts/lang.test.mjs` 標 P14 的段落（動態比對 `enWorld()` 涵蓋 `collectAll()` 全部 `*Support` 鍵名且 `oldServerBanner()` 為空；任務板、記憶量表與英文未入表卡片渲染結果不含 `OLD_LINE`、零中文、零全形空白、零禁語；英文缺資料降級文案不含 `OLD_LINE`）。

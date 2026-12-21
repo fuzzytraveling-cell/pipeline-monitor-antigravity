@@ -17,7 +17,7 @@ import { sessionView } from '../lib/rounds.mjs';
 import { changeScope, stampHelp, greenIsNotCorrect } from '../lib/scope.mjs';
 const STAMP_HELP = stampHelp(), GREEN_IS_NOT_CORRECT = greenIsNotCorrect();   // 中文那一份(測試沒設語言)
 import { tierLines } from '../lib/tier.mjs';
-import { cardLines, screenStages } from '../lib/collect.mjs';
+import { cardLines, screenStages, collectAll } from '../lib/collect.mjs';
 import { deriveTaskBoard } from '../lib/tasks.mjs';
 import { stageLine } from '../lib/stageLines.mjs';
 import { RETAIN_DAYS } from '../lib/events.mjs';
@@ -1006,6 +1006,106 @@ section('夜間工班主題：ui/ui.css 零色碼（全部吃 tokens.css）且 s
   check('/api/status 的 appVersion 帶有 3 段時間戳（app.js + ui.css + variables.css）',
     /^\d+(?:\.\d+)?-\d+(?:\.\d+)?-\d+(?:\.\d+)?$/.test(String(json.appVersion ?? '')), String(json.appVersion));
   server.close();
+}
+
+section('能力旗標（*Support）動態守衛與缺資料不誤報舊服務：漏補任一旗標到 oldServerBanner 或將新服務缺欄位報成 OLD_LINE 直接紅燈（AC-3）', 'P14');
+{
+  const monDir = mkdtempSync(join(tmpdir(), 'pm-ui-p14-'));
+  let supportKeys = [];
+  try {
+    mkdirSync(join(monDir, 'logs'), { recursive: true });
+    mkdirSync(join(monDir, 'checkpoints'), { recursive: true });
+    const all = collectAll({ monitorDir: monDir, home: monDir, skillHome: monDir });
+    supportKeys = Object.keys(all).filter((k) => /Support$/.test(k));
+  } finally {
+    rmSync(monDir, { recursive: true, force: true });
+  }
+  check('動態抽出 collectAll() 頂層 *Support 鍵名非空且含已知關鍵旗標（防空迴圈假綠）',
+    supportKeys.length > 0 && supportKeys.includes('taskUnlistedSupport') && supportKeys.includes('contextScaleSupport') && supportKeys.includes('briefVisualSupport'),
+    JSON.stringify(supportKeys));
+
+  const appSrc = readFileSync(join(ROOT, 'ui', 'app.js'), 'utf8');
+  const appBody = appSrc.replace(/^import .*$/m, '').replace(/^pollLoop\(\);$/m, '').replace(/^setInterval\(paintFreshness, 1000\);$/m, '');
+  const uiHarness = (latest) => {
+    const noop = () => {};
+    const els = {};
+    const el = (id) => (els[id] ??= { dataset: {}, classList: { toggle: noop }, innerHTML: '', textContent: '', style: { setProperty: noop }, querySelectorAll: () => [], attrs: {}, setAttribute(k, v) { this.attrs[k] = String(v); } });
+    const doc = { getElementById: el, addEventListener: noop, body: el('body'), activeElement: null, documentElement: { dataset: { lang: 'zh' } } };
+    const make = new Function('describeFreshness', 'STALE_AFTER_SECONDS', 'document', 'window', 'localStorage', 'sessionStorage', 'location', 'setTimeout', 'setInterval', 'fetch', 'performance', 'console', '__LATEST',
+      `${appBody}\nlatest = __LATEST;\nreturn { oldServerBanner, taskBoardBlock, projectPage, contextScaleCard, briefCard, OLD_LINE };`);
+    return make(describeFreshness, 60, doc, { addEventListener: noop }, { getItem: () => null, setItem: noop }, { getItem: () => null, setItem: noop, removeItem: noop },
+      { hash: '', reload: noop }, noop, noop, () => Promise.reject(new Error('no net')), { now: () => 0 }, { ...console, error: noop }, latest);
+  };
+
+  const fullFlags = Object.fromEntries(supportKeys.map((k) => [k, true]));
+  const fullLatest = {
+    generatedAt: T0, retainDays: 90, projects: [],
+    sharedLines: { calledNotPassed: '叫了' }, stampHelp: STAMP_HELP,
+    todo: { projects: [] }, brief: { clear: true, groups: [], zones: [] },
+    ...fullFlags,
+  };
+  eq('補齊 collectAll() 全部 *Support 鍵時 oldServerBanner() 不亮黃條', uiHarness(fullLatest).oldServerBanner(), '');
+  for (const k of supportKeys) {
+    const missing = { ...fullLatest };
+    delete missing[k];
+    const banner = uiHarness(missing).oldServerBanner();
+    check(`逐鍵移除 ${k} → oldServerBanner() 必亮含 --serve-restart 的舊服務黃條`, /--serve-restart/.test(banner), banner);
+  }
+
+  // 新服務旗標齊全但缺資料／畸形欄位：誠實顯示「問不到…」且不含 OLD_LINE 或 --serve-restart，taskBoard 缺欄不吞底部建議卡
+  const sg = { id: 'sg-p14', title: '缺欄也不能吞掉的卡', ts: '2026-09-10T09:50:00Z', cut: [], prompt: 'next task' };
+  const badBoardCases = [
+    ['taskBoard 為 null', null],
+    ['taskBoard 為空陣列 []', []],
+    ['taskBoard 缺 entryMode', { state: 'ok' }],
+    ['taskBoard entryMode 為非法值 bogus', { state: 'ok', entryMode: 'bogus' }],
+  ];
+  for (const [label, tb] of badBoardCases) {
+    const p = { name: 'p', displayName: 'P', cards: [], sessions: [], suggestions: [sg], incomingSuggestions: [], taskBoard: tb };
+    const h = uiHarness({ ...fullLatest, projects: [p] });
+    const tbHtml = h.taskBoardBlock(p);
+    const pageHtml = h.projectPage('p');
+    check(`新服務 ${label} → taskBoardBlock 印「問不到誠實任務板資料」且不含 OLD_LINE`,
+      tbHtml.includes('問不到誠實任務板資料') && !tbHtml.includes(h.OLD_LINE) && !tbHtml.includes('--serve-restart'), tbHtml);
+    check(`新服務 ${label} → projectPage 不吞底部建議卡`,
+      pageHtml.includes('建議新增的對話') && pageHtml.includes('缺欄也不能吞掉的卡'), pageHtml);
+  }
+
+  const ctxUi = uiHarness(fullLatest);
+  for (const [label, sess] of [
+    ['s.context 為 null', { id: 's1', context: null }],
+    ['s.context 為空陣列 []', { id: 's1', context: [] }],
+  ]) {
+    const html = ctxUi.contextScaleCard(sess);
+    check(`新服務 ${label} → contextScaleCard 印「問不到對話記憶量表資料」且不含 OLD_LINE`,
+      html.includes('問不到對話記憶量表資料') && !html.includes(ctxUi.OLD_LINE) && !html.includes('--serve-restart'), html);
+  }
+  const noGaugeHtml = ctxUi.contextScaleCard({ id: 's2', context: { state: 'ok', headline: '50k tokens', metaLine: 'm' } });
+  check('新服務缺 s.context.gauge → contextScaleCard 印「問不到視覺量表資料」且不含 OLD_LINE',
+    noGaugeHtml.includes('問不到視覺量表資料') && !noGaugeHtml.includes(ctxUi.OLD_LINE) && !noGaugeHtml.includes('--serve-restart'), noGaugeHtml);
+
+  const badBriefUi = uiHarness({ ...fullLatest, brief: { title: '工地晨報', copyText: 'x', zones: null, clear: 'nope' } });
+  const badBriefHtml = badBriefUi.briefCard();
+  check('新服務 brief 缺合法 zones／clear → briefCard 印「問不到視覺化晨報分區資料」且不含 OLD_LINE／--serve-restart',
+    badBriefHtml.includes('問不到視覺化晨報分區資料') && !badBriefHtml.includes(badBriefUi.OLD_LINE) && !badBriefHtml.includes('--serve-restart'), badBriefHtml);
+
+  // 反例對照：真舊服務拔掉對應旗標時照舊印 OLD_LINE／重啟提醒
+  const noUnlisted = { ...fullLatest };
+  delete noUnlisted.taskUnlistedSupport;
+  const noUnlistedUi = uiHarness(noUnlisted);
+  const noUnlistedHtml = noUnlistedUi.taskBoardBlock({ name: 'p', taskBoard: { state: 'ok', entryMode: 'task-board', counts: {}, columns: {} } });
+  check('反例對照:拔除 taskUnlistedSupport → taskBoardBlock 照舊印 OLD_LINE', noUnlistedHtml.includes(noUnlistedUi.OLD_LINE), noUnlistedHtml);
+
+  const noCtxScale = { ...fullLatest };
+  delete noCtxScale.contextScaleSupport;
+  const noCtxScaleUi = uiHarness(noCtxScale);
+  const noCtxScaleHtml = noCtxScaleUi.contextScaleCard({ id: 's1', context: { state: 'ok', headline: '50k tokens' } });
+  check('反例對照:拔除 contextScaleSupport → contextScaleCard 照舊印 OLD_LINE', noCtxScaleHtml.includes(noCtxScaleUi.OLD_LINE), noCtxScaleHtml);
+
+  const noBriefVis = { ...fullLatest, brief: { title: '工地晨報', copyText: 'x', clear: true, groups: [] } };
+  delete noBriefVis.briefVisualSupport;
+  const noBriefVisHtml = uiHarness(noBriefVis).briefCard();
+  check('反例對照:拔除 briefVisualSupport → briefCard 照舊印 --serve-restart', /--serve-restart/.test(noBriefVisHtml), noBriefVisHtml);
 }
 
 process.exit(summary());

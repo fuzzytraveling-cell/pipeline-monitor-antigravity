@@ -1335,10 +1335,12 @@ function sessionList(p) {
     </div>`;
 }
 
-/** 僅信任伺服器算好的三態 entryMode；舊服務（缺 taskEntryMergeSupport、taskUnlistedSupport 或 entryMode）一律回 null，不在前端反推（P2）。 */
+/** 僅信任伺服器算好的三態 entryMode；舊服務（缺 taskEntryMergeSupport、taskUnlistedSupport 或非合法三態）一律回 null，不在前端反推（P2）。 */
 function serverEntryMode(p) {
   if (!latest || !('taskEntryMergeSupport' in latest) || !('taskUnlistedSupport' in latest)) return null;
-  const m = p?.taskBoard?.entryMode;
+  const tb = p?.taskBoard;
+  if (!tb || typeof tb !== 'object' || Array.isArray(tb)) return null;
+  const m = tb.entryMode;
   return m === 'task-board' || m === 'fallback' || m === 'unknown' ? m : null;
 }
 
@@ -1365,8 +1367,11 @@ function projectPage(name) {
  */
 function taskBoardBlock(p) {
   const title = zhEn('誠實任務板', 'Honest task board');
-  if (!latest || !('taskBoardSupport' in latest) || !('taskEntryMergeSupport' in latest) || !('taskUnlistedSupport' in latest) || !p?.taskBoard || !p.taskBoard.entryMode) {
+  if (!latest || !('taskBoardSupport' in latest) || !('taskEntryMergeSupport' in latest) || !('taskUnlistedSupport' in latest)) {
     return `<div class="block"><h2 class="section serif">${title}</h2><p class="section-note">${esc(OLD_LINE)}</p></div>`;
+  }
+  if (!serverEntryMode(p)) {
+    return `<div class="block"><h2 class="section serif">${title}</h2><p class="section-note">${zhEn('問不到誠實任務板資料。', 'Couldn\'t check the Honest task board data.')}</p></div>`;
   }
   const tb = p.taskBoard;
   const ignoredNote = tb.ignoredManualFields
@@ -1746,13 +1751,16 @@ function contextScaleCard(s) {
   if (!latest) return '';
   const hasScale = 'contextScaleSupport' in latest;
   const hasGauge = 'contextGaugeSupport' in latest;
-  const cx = s?.context ?? null;
+  const cx = s?.context && typeof s.context === 'object' && !Array.isArray(s.context) ? s.context : null;
   const compBadgeText = hasGauge ? (cx?.gauge?.compactionBadge ?? null) : null;
   const compBadge = compBadgeText ? `<span class="ctx-compact-badge">${esc(compBadgeText)}</span>` : '';
   const head = `<div class="ctx-head"><div><h3 class="ctitle">${zhEn('對話記憶量表', 'Context memory scale')}</h3>
     <div class="ctx-sub">${zhEn('轉錄檔實測與專案歷史', 'Measured transcript &amp; project history')}</div></div>${compBadge}</div>`;
-  if (!hasScale || !cx) {
+  if (!hasScale) {
     return `<section class="ctx-card" aria-label="${zhEn('對話記憶量表', 'Context memory scale')}">${head}<div class="ctx-meta">${OLD_LINE}</div></section>`;
+  }
+  if (!cx) {
+    return `<section class="ctx-card" aria-label="${zhEn('對話記憶量表', 'Context memory scale')}">${head}<div class="ctx-meta">${zhEn('問不到對話記憶量表資料。', 'Couldn\'t check the context memory scale data.')}</div></section>`;
   }
   const bigCls = cx.state === 'ok' ? 'ctx-big' : 'ctx-missing';
   const mainLine = cx.metaLine ? `<div class="ctx-meta">${esc(cx.metaLine)}</div>`

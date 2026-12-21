@@ -20,7 +20,7 @@ import { scanSource, CJK } from './_zhscan.mjs';
 import { readLang, writeLang, withLang, langFile, LANGS } from '../lib/lang.mjs';
 import { describeFreshness, humanAge } from '../lib/freshness.mjs';
 import { ago, withClock, backupBranchName } from '../lib/git.mjs';
-import { cardLines, ladderSteps } from '../lib/collect.mjs';
+import { cardLines, ladderSteps, collectAll } from '../lib/collect.mjs';
 import { changeScope, noStampYet, greenIsNotCorrect } from '../lib/scope.mjs';
 import { tierLines, requirementStatus, emptyDangerLine } from '../lib/tier.mjs';
 import { stageLine, specNotes, clProg, clDoneNote, checklistWhy, checklistHead, checklistPartLine, checklistLines, linkLine, calledIsNotPassed } from '../lib/stageLines.mjs';
@@ -977,7 +977,7 @@ function enWorld() {
     const brief = briefReport(baseAll, todo, { ago });
     return { generatedAt: NOW, retainDays: 90, lang: 'en', langNote: null, ...baseAll, todo, brief,
       sharedLines: { calledNotPassed: calledIsNotPassed() }, stampHelp: { commit: 'commit: …', stamp: 'stamp (agy-pipeline --checkpoint): …', order: 'Always commit before stamping' },
-      contextScaleSupport: true, contextGaugeSupport: true, taskBoardSupport: true, taskEntryMergeSupport: true, briefVisualSupport: true };
+      guardSupport: true, precheckSupport: true, escalateSupport: true, conflictSupport: true, contextScaleSupport: true, contextGaugeSupport: true, taskBoardSupport: true, taskEntryMergeSupport: true, taskUnlistedSupport: true, briefVisualSupport: true };
   }));
 }
 
@@ -1189,6 +1189,92 @@ section('建議卡那一區（英文）：AI 用 --suggest 放的卡、看不到
   ]) {
     noZh(label, txt);
     check(`${label}:無全形空白與禁語`, !txt.includes('\u3000') && !/\bpassed\b|\ball clear\b|\bverified\b|\bsafe\b/i.test(txt), txt.slice(0, 200));
+  }
+}
+
+section('能力旗標（*Support）同步守衛：enWorld 涵蓋 collectAll 全部 *Support 鍵、頁頂不誤亮舊服務、任務板與未入表卡片真的走英文路徑且缺資料文案零中文（AC-2／AC-3）', 'P14');
+{
+  const monDir = mkdtempSync(join(tmpdir(), 'pm-lang-p14-'));
+  let supportKeys = [];
+  try {
+    mkdirSync(join(monDir, 'logs'), { recursive: true });
+    mkdirSync(join(monDir, 'checkpoints'), { recursive: true });
+    const all = collectAll({ monitorDir: monDir, home: monDir, skillHome: monDir });
+    supportKeys = Object.keys(all).filter((k) => /Support$/.test(k));
+  } finally {
+    rmSync(monDir, { recursive: true, force: true });
+  }
+  check('動態抽出 collectAll() 頂層 *Support 鍵名非空且含 taskUnlistedSupport（防空迴圈假綠）',
+    supportKeys.length > 0 && supportKeys.includes('taskUnlistedSupport'),
+    JSON.stringify(supportKeys));
+
+  const world = enWorld();
+  const ui = uiOf(world, { lang: 'en' });
+  const missing = supportKeys.filter((k) => world[k] !== true);
+  check('enWorld() 每個 collectAll() 頂層 *Support 鍵皆為 true', missing.length === 0, `missing: ${missing.join(', ')}`);
+  eq('enWorld() 渲染 oldServerBanner() 為空字串（不誤亮舊服務黃條）', ui.oldServerBanner(), '');
+
+  const p = world.projects[0];
+  const tbMain = ui.taskBoardBlock(p);
+  const tbHist = ui.taskBoardBlock({ ...p, suggestions: p.suggestions.filter((x) => x.startedBy || x.dismissedAt) });
+  const tbZero = ui.taskBoardBlock({ ...p, suggestions: [] });
+  const tbEmpty = ui.taskBoardBlock(world.projects[2]);
+  const tbBroken = ui.taskBoardBlock({ ...p, taskBoard: { state: 'broken', entryMode: 'unknown', note: 'Task list has errors.', errors: ['Invalid JSON'], total: 0, counts: {}, columns: {} } });
+  const ctxHtml = ui.contextScaleCard(p.sessions[0]);
+  for (const [label, html] of [
+    ['英文任務板主畫面', tbMain],
+    ['英文任務板歷史折疊列', tbHist],
+    ['英文任務板 0 張歷史折疊列', tbZero],
+    ['英文空任務板', tbEmpty],
+    ['英文任務板異常態', tbBroken],
+    ['英文對話記憶量表', ctxHtml],
+  ]) {
+    check(`${label}:不含 OLD_LINE（真的走進新版分支，沒被舊服務遮住）`, !html.includes(ui.OLD_LINE), strip(html).slice(0, 200));
+  }
+  check('英文任務板主畫面真的渲染任務內容（Ready item）', tbMain.includes('Ready item'), strip(tbMain).slice(0, 300));
+
+  // [P6] 英文未入表卡片分支（含 closedState: null / unfinished / unknown 與 unlistedCount > 0）
+  const pUnlisted = {
+    ...p,
+    suggestions: [],
+    taskBoard: {
+      ...p.taskBoard,
+      unlistedCount: 3,
+      counts: { ...p.taskBoard.counts, 'in-progress': 1, 'wrap-up': 1, unknown: 1 },
+      columns: {
+        ...p.taskBoard.columns,
+        'in-progress': [{ id: null, unlisted: true, closedState: null, title: 'Direct active session', column: 'in-progress', reason: 'AI is working', warnings: [], sessionId: 'su-1', canCopy: false }],
+        'wrap-up': [{ id: null, unlisted: true, closedState: 'unfinished', title: 'Closed uncommitted session', column: 'wrap-up', reason: 'Closed with uncommitted changes', warnings: [], sessionId: 'su-2', canCopy: false }],
+        unknown: [{ id: null, unlisted: true, closedState: 'unknown', title: 'Closed unknown session', column: 'unknown', reason: 'Cannot check clean state', warnings: [], sessionId: 'su-3', canCopy: false }],
+      },
+    },
+  };
+  const unlistedHtml = ui.taskBoardBlock(pUnlisted);
+  const unlistedTxt = strip(unlistedHtml);
+  noZh('英文:任務板未入表活對話（三態徽章）', unlistedTxt);
+  check('英文:任務板未入表活對話不含全形空白、禁語與 OLD_LINE',
+    !unlistedTxt.includes('\u3000') && !unlistedHtml.includes(ui.OLD_LINE) && !/\bpassed\b|\ball clear\b|\bverified\b|\bsafe\b|✓|✅/i.test(unlistedTxt),
+    unlistedTxt.slice(0, 300));
+  check('英文:任務板未入表活對話包含正確英文徽章、總數與連結文案',
+    unlistedHtml.includes('Unlisted conversation')
+    && unlistedHtml.includes('Closed uncommitted/unmerged')
+    && unlistedHtml.includes('Closed unknown')
+    && unlistedHtml.includes('Open this conversation →')
+    && unlistedHtml.includes('3 unlisted active conversations'),
+    unlistedTxt.slice(0, 400));
+
+  // 英文缺資料／畸形欄位降級文案：零中文、零全形空白、零禁語、不含 OLD_LINE
+  for (const [label, html] of [
+    ['英文缺 taskBoard（null）', ui.taskBoardBlock({ ...p, taskBoard: null })],
+    ['英文畸形 entryMode（bogus）', ui.taskBoardBlock({ ...p, taskBoard: { state: 'ok', entryMode: 'bogus' } })],
+    ['英文缺 context（null）', ui.contextScaleCard({ id: 's-missing', context: null })],
+    ['英文畸形 context（[]）', ui.contextScaleCard({ id: 's-arr', context: [] })],
+  ]) {
+    const txt = strip(html);
+    noZh(label, txt);
+    check(`${label}:含 Couldn't check、不含 OLD_LINE、無全形空白與禁語`,
+      txt.includes("Couldn't check") && !html.includes(ui.OLD_LINE) && !txt.includes('\u3000') && !/\bpassed\b|\ball clear\b|\bverified\b|\bsafe\b/i.test(txt),
+      txt);
   }
 }
 
